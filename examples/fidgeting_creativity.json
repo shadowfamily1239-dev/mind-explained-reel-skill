@@ -1,0 +1,141 @@
+{
+  "title": "Why You Constantly Bounce Your Leg",
+  "handle": "@yourmindexplaineddaily",
+  "bpm": 96,
+  "voice": "en-US-AvaNeural",
+  "caption_post": "Why do you constantly bounce your leg, tap your fingers, or spin a pen without even realizing it?\n\nWhat looks like restlessness is often your brain's quiet strategy to stay sharp. Cognitive research shows that natural micro-movements can boost creative problem-solving without hurting your attention or memory.\n\nSometimes forcing your body to stay still is the exact thing holding your mind back.\n\nFollow @yourmindexplaineddaily for more insights into how people think.\n\n#fidgeting #cognitivepsychology #creativethinking #brainbehavior #psychologyfacts",
+  "scenes": [
+    {
+      "duration": 4.2,
+      "scene_type": "spotlight_seated",
+      "headline": "WHY DO YOU ALWAYS...",
+      "caption": "Ever notice your body moving *before* your conscious mind even realizes it?",
+      "narration": "Ever notice your body moving before your mind even realizes it?",
+      "spotlight": 0.95,
+      "props": {
+        "facing": 1,
+        "pose": "thinking",
+        "glow": false
+      }
+    },
+    {
+      "duration": 5.0,
+      "scene_type": "desk_fidget",
+      "headline": "BOUNCE YOUR LEG",
+      "caption": "Sitting at your desk, lost in thought, while your knee *rhythmically bounces*.",
+      "narration": "Why do you constantly bounce your leg under your desk without thinking?",
+      "spotlight": 1.05,
+      "props": {
+        "action": "bounce_leg"
+      }
+    },
+    {
+      "duration": 5.2,
+      "scene_type": "desk_fidget",
+      "headline": "TAP YOUR FINGERS OR SPIN A PEN",
+      "caption": "Tapping rhythms, clicking pens, or fidgeting with *anything* within reach.",
+      "narration": "Or tap your fingers, spin a pen, and play with random objects nearby?",
+      "spotlight": 1.05,
+      "props": {
+        "action": "all"
+      }
+    },
+    {
+      "duration": 5.4,
+      "scene_type": "crowd_row",
+      "headline": "MOST PEOPLE CALL IT RESTLESSNESS",
+      "caption": "We are taught that sitting *perfectly still* is the only sign of real focus.",
+      "narration": "Most people call it restlessness, because we are taught that sitting still means focus.",
+      "spotlight": 1.0,
+      "props": {
+        "count": 5,
+        "highlight_index": 2
+      }
+    },
+    {
+      "duration": 4.8,
+      "scene_type": "brain_network",
+      "headline": "BUT LOOK INSIDE YOUR BRAIN",
+      "caption": "What feels like distraction may actually be your mind *solving a problem*.",
+      "narration": "But inside your brain, that habit may actually be helping you solve problems.",
+      "spotlight": 1.1,
+      "props": {
+        "mode": "intro",
+        "motion_ripples": false
+      }
+    },
+    {
+      "duration": 5.4,
+      "scene_type": "brain_network",
+      "headline": "FORCED STILLNESS STALLS FOCUS",
+      "caption": "Fighting the urge to move consumes mental bandwidth your brain *needs to think*.",
+      "narration": "Forcing yourself to stay still drains the mental energy your brain needs to think.",
+      "spotlight": 0.78,
+      "props": {
+        "mode": "dim_locked",
+        "motion_ripples": false
+      }
+    },
+    {
+      "duration": 5.6,
+      "scene_type": "brain_network",
+      "headline": "MICRO-MOVEMENT WAKES COGNITION",
+      "caption": "Small rhythmic motion sends gentle signals that keep *neural pathways* alert.",
+      "narration": "Small rhythmic movements send gentle signals that keep your neural pathways awake.",
+      "spotlight": 1.15,
+      "props": {
+        "mode": "active_firing",
+        "motion_ripples": true
+      }
+    },
+    {
+      "duration": 5.4,
+      "scene_type": "idea_sparks",
+      "headline": "IT BOOSTS CREATIVE THINKING",
+      "caption": "Research suggests natural movement unlocks *more original* problem-solving.",
+      "narration": "Research suggests letting your body move naturally can boost creative thinking.",
+      "spotlight": 1.15,
+      "props": {
+        "intensity": 1.1
+      }
+    },
+    {
+      "duration": 5.2,
+      "scene_type": "dual_meters",
+      "headline": "WITHOUT HURTING ATTENTION",
+      "caption": "Studies find *focus and memory* stay steady while creative output climbs.",
+      "narration": "And it does this without hurting your attention or your memory.",
+      "spotlight": 1.0,
+      "props": {
+        "bars": [
+          { "label": "ATTENTION", "from": 0.76, "to": 0.80, "tag": "STEADY", "highlight": false },
+          { "label": "WORKING MEMORY", "from": 0.74, "to": 0.77, "tag": "INTACT", "highlight": false },
+          { "label": "CREATIVE THINKING", "from": 0.34, "to": 0.92, "tag": "ENHANCED", "highlight": true }
+        ]
+      }
+    },
+    {
+      "duration": 5.0,
+      "scene_type": "split_compare",
+      "headline": "LET YOUR BODY MOVE SO YOUR MIND CAN",
+      "caption": "Sometimes staying still is the exact thing *getting in the way* of clarity.",
+      "narration": "Sometimes keeping your body still is the exact thing keeping your mind stuck.",
+      "spotlight": 1.05,
+      "props": {
+        "left_label": "FORCED STILLNESS",
+        "right_label": "NATURAL MOVEMENT"
+      }
+    },
+    {
+      "duration": 4.8,
+      "scene_type": "outro_cta",
+      "narration": "Follow Your Mind Explained Daily for more insights into how people think.",
+      "spotlight": 1.1,
+      "props": {
+        "brand_title": "YOUR MIND, EXPLAINED DAILY",
+        "cta_line": "Follow to understand how people think.",
+        "handle": "@yourmindexplaineddaily"
+      }
+    }
+  ]
+}

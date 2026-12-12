@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mind Explained Reel Renderer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #060608;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    display: block;
+    background: #060608;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+(() => {
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // Deterministic PRNG (Mulberry32) so particles & grain are 100% reproducible
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  const easeInOutCubic = t => {
+    t = clamp(t, 0, 1);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const easeOutBack = t => {
+    t = clamp(t, 0, 1);
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+
+  // Pre-generate subtle floating dust motes
+  const rng = mulberry32(20261212);
+  const DUST = Array.from({ length: 28 }, () => ({
+    x: rng(),
+    y: rng(),
+    r: 1.0 + rng() * 2.4,
+    vx: (rng() - 0.5) * 0.008,
+    vy: -0.004 - rng() * 0.010,
+    alpha: 0.06 + rng() * 0.14,
+    phase: rng() * Math.PI * 2,
+  }));
+
+  // Pre-generate neural graph inside head silhouette (normalized coords -1..1)
+  const BRAIN_NODES = [
+    { x: -0.34, y: -0.20 }, { x: -0.10, y: -0.36 }, { x: 0.18, y: -0.34 },
+    { x: 0.42, y: -0.18 }, { x: -0.42, y: 0.05 },  { x: -0.16, y: -0.08 },
+    { x: 0.10, y: -0.10 },  { x: 0.36, y: 0.04 },   { x: -0.24, y: 0.22 },
+    { x: 0.02, y: 0.16 },   { x: 0.26, y: 0.20 },   { x: -0.04, y: -0.22 },
+    { x: 0.22, y: -0.18 },  { x: -0.08, y: 0.32 }
+  ];
+  const BRAIN_EDGES = [
+    [0,1],[1,2],[2,3],[0,4],[0,5],[1,11],[11,2],[11,5],[11,6],[2,12],[12,3],
+    [12,6],[12,7],[4,5],[4,8],[5,6],[5,8],[5,9],[6,7],[6,9],[6,10],[7,10],
+    [8,9],[8,13],[9,10],[9,13],[10,13]
+  ];
+
+  // State
+  let STORYBOARD = null;
+  let ASPECT = '9:16'; // '9:16' | '16:9-in-9:16' | '16:9'
+  let WIDTH = 1080;
+  let HEIGHT = 1920;
+
+  window.configureCanvas = function(width, height, aspect) {
+    WIDTH = width;
+    HEIGHT = height;
+    ASPECT = aspect || '9:16';
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+  };
+
+  window.loadStoryboard = function(data) {
+    STORYBOARD = data;
+    // Compute start/end timestamps
+    let cursor = 0;
+    for (const sc of STORYBOARD.scenes) {
+      sc._start = cursor;
+      sc._end = cursor + (sc.duration || 4.5);
+      cursor = sc._end;
+    }
+    STORYBOARD._totalDuration = cursor;
+  };
+
+  // --- Shared Drawing Primitives ---
+
+  function drawBackground(t, stageRect, spotlightStrength = 1.0) {
+    ctx.fillStyle = '#060608';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const { x, y, w, h } = stageRect;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    // Base charcoal fill
+    ctx.fillStyle = '#0B0B0F';
+    ctx.fillRect(x, y, w, h);
+
+    // Breathing radial ambient spotlight centered on stage
+    const breathe = 1.0 + 0.04 * Math.sin(t * 1.1);
+    const cx = x + w * 0.5;
+    const cy = y + h * 0.50;
+    const rad = Math.max(w, h) * 0.52 * breathe;
+    const grad = ctx.createRadialGradient(cx, cy, rad * 0.04, cx, cy, rad);
+    const alphaCore = 0.24 * spotlightStrength;
+    grad.addColorStop(0, `rgba(175, 178, 200, ${alphaCore.toFixed(3)})`);
+    grad.addColorStop(0.45, `rgba(52, 54, 68, ${(0.22 * spotlightStrength).toFixed(3)})`);
+    grad.addColorStop(1, 'rgba(6, 6, 8, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+
+    // Soft top-down theater cone light
+    const cone = ctx.createLinearGradient(cx, y, cx, y + h * 0.72);
+    cone.addColorStop(0, `rgba(255, 255, 255, ${(0.055 * spotlightStrength).toFixed(3)})`);
+    cone.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.14, y);
+    ctx.lineTo(cx + w * 0.14, y);
+    ctx.lineTo(cx + w * 0.44, y + h * 0.75);
+    ctx.lineTo(cx - w * 0.44, y + h * 0.75);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle drifting dust motes
+    for (const p of DUST) {
+      const px = x + (((p.x + p.vx * t) % 1 + 1) % 1) * w;
+      const py = y + (((p.y + p.vy * t) % 1 + 1) % 1) * h;
+      const flicker = 0.65 + 0.35 * Math.sin(t * 1.8 + p.phase);
+      ctx.fillStyle = `rgba(235, 238, 255, ${(p.alpha * flicker).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle outer vignette
+    const vig = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.32, cx, cy, Math.max(w, h) * 0.74);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.68)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.restore();
+  }
+
+  function drawFloorLine(cx, floorY, span) {
+    const grad = ctx.createLinearGradient(cx - span, floorY, cx + span, floorY);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - span, floorY);
+    ctx.lineTo(cx + span, floorY);
+    ctx.stroke();
+  }
+
+  /**
+   * Draw a minimalist geometric seated figure matching @yourmindexplaineddaily's
+   * exact character style (round head, dot eyes, subtle mouth, capsule torso,
+   * clean bent limbs, flat line-art chair).
+   */
+  function drawSeatedFigure(opts) {
+    const {
+      x, y, scale = 1.0,
+      highlight = false,
+      dim = false,
+      facing = 1, // 1 = facing right (profile/3-4), 0 = front-facing (row)
+      t = 0,
+      bounceLeg = false,
+      tapHand = false,
+      spinPen = false,
+      aura = false,
+      mood = 'neutral', // 'neutral' | 'calm' | 'focused' | 'locked'
+      seedOffset = 0,
+    } = opts;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    const fillMain = highlight ? '#F2F2F8' : (dim ? '#6C6C76' : '#AEAEB8');
+    const chairColor = highlight ? '#9A9AA6' : (dim ? '#45454E' : '#6A6A76');
+    const faceColor = '#14141A';
+
+    // Breathing vertical subtle bob
+    const breath = Math.sin(t * 2.2 + seedOffset) * (dim ? 0.6 : 1.8);
+    // Natural blink every ~3.4s
+    const blinkCycle = (t + seedOffset * 1.37) % 3.4;
+    const isBlinking = blinkCycle > 3.24 && blinkCycle < 3.36;
+
+    // Optional glowing radial aura behind figure
+    if (aura || highlight) {
+      const auraR = aura ? 185 + 14 * Math.sin(t * 2.5) : 130;
+      const g = ctx.createRadialGradient(0, -45, 10, 0, -45, auraR);
+      g.addColorStop(0, aura ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.14)');
+      g.addColorStop(0.6, 'rgba(255,255,255,0.04)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, -45, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (aura) {
+        // Expanding calm concentric rings
+        for (let i = 0; i < 3; i++) {
+          const prog = ((t * 0.42 + i / 3) % 1);
+          const r = 65 + prog * 155;
+          ctx.strokeStyle = `rgba(255,255,255,${((1 - prog) * 0.22).toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, -55, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Contact shadow on floor (y = 115)
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(facing === 0 ? 0 : 12 * facing, 118, 58, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (facing === 0) {
+      // === FRONT-FACING SEATED FIGURE (Exact match to TikTok row frame!) ===
+      // Minimalist Chair behind figure
+      ctx.strokeStyle = chairColor;
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Backrest uprights
+      ctx.beginPath();
+      ctx.moveTo(-36, -68); ctx.lineTo(-36, 46);
+      ctx.moveTo(36, -68);  ctx.lineTo(36, 46);
+      // Backrest bar
+      ctx.moveTo(-36, -54); ctx.lineTo(36, -54);
+      // Seat bar
+      ctx.moveTo(-42, 46);  ctx.lineTo(42, 46);
+      // Chair legs
+      ctx.moveTo(-36, 46);  ctx.lineTo(-36, 114);
+      ctx.moveTo(36, 46);   ctx.lineTo(36, 114);
+      ctx.stroke();
+
+      // Subtle leg bounce offset on right leg
+      const legBounce = bounceLeg ? Math.abs(Math.sin(t * 21.0)) * -10 : 0;
+
+      // Legs (front seated)
+      ctx.strokeStyle = fillMain;
+      ctx.lineWidth = 15;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      // Left leg
+      ctx.moveTo(-16, 44);
+      ctx.lineTo(-18, 108);
+      // Right leg (bounces if bounceLeg)
+      ctx.moveTo(16, 44 + legBounce * 0.45);
+      ctx.lineTo(18, 108 + legBounce * 0.35);
+      ctx.stroke();
+
+      if (bounceLeg) {
+        // Crisp motion arcs next to bouncing knee/foot
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 2.5;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 21.0);
+        ctx.beginPath();
+        ctx.arc(34, 72 + legBounce * 0.4, 12, -0.7, 0.7);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255,255,255,${(0.35 * pulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(40, 72 + legBounce * 0.4, 20, -0.6, 0.6);
+        ctx.stroke();
+      }
+
+      // Rounded trapezoid torso
+      ctx.fillStyle = fillMain;
+      if (highlight) {
+        ctx.shadowColor = 'rgba(255,255,255,0.28)';
+        ctx.shadowBlur = 18;
+      }
+      ctx.beginPath();
+      ctx.moveTo(-25, -42 + breath);
+      ctx.quadraticCurveTo(0, -48 + breath, 25, -42 + breath);
+      ctx.lineTo(32, 34 + breath * 0.4);
+      ctx.quadraticCurveTo(32, 48, 18, 48);
+      ctx.lineTo(-18, 48);
+      ctx.quadraticCurveTo(-32, 48, -32, 34 + breath * 0.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Head circle
+      const headY = -88 + breath * 1.15;
+      ctx.fillStyle = fillMain;
+      if (highlight) {
+        ctx.shadowColor = 'rgba(255,255,255,0.34)';
+        ctx.shadowBlur = 22;
+      }
+      ctx.beginPath();
+      ctx.arc(0, headY, 33, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Minimalist face (two dot eyes + simple mouth)
+      ctx.fillStyle = faceColor;
+      ctx.strokeStyle = faceColor;
+      ctx.lineWidth = 3;
+      if (isBlinking) {
+        ctx.beginPath();
+        ctx.moveTo(-14, headY - 2); ctx.lineTo(-6, headY - 2);
+        ctx.moveTo(6, headY - 2);   ctx.lineTo(14, headY - 2);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(-10, headY - 2, 3.6, 0, Math.PI * 2);
+        ctx.arc(10, headY - 2, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      if (mood === 'calm') {
+        ctx.arc(0, headY + 8, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+      } else {
+        ctx.moveTo(-7, headY + 12);
+        ctx.lineTo(7, headY + 12);
+      }
+      ctx.stroke();
+
+    } else {
+      // === SIDE / 3-QUARTER PROFILE SEATED FIGURE (Great for desk & leg bounce!) ===
+      ctx.scale(facing, 1);
+
+      // Chair (minimalist side view)
+      ctx.strokeStyle = chairColor;
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      // Backrest + back leg
+      ctx.moveTo(-48, -74);
+      ctx.lineTo(-42, 42);
+      ctx.lineTo(-48, 114);
+      // Seat
+      ctx.moveTo(-42, 42);
+      ctx.lineTo(24, 42);
+      // Front leg
+      ctx.moveTo(16, 42);
+      ctx.lineTo(20, 114);
+      ctx.stroke();
+
+      // Leg bounce kinematics (~3.6 Hz natural restless bounce)
+      const bounceOsc = bounceLeg ? Math.abs(Math.sin(t * 22.0)) : 0;
+      const kneeLift = bounceOsc * -14;
+      const heelLift = bounceOsc * -9;
+
+      // Back leg (static subtle darker shade)
+      ctx.strokeStyle = highlight ? '#C8C8D4' : '#858592';
+      ctx.lineWidth = 15;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-4, 34);
+      ctx.lineTo(44, 38);
+      ctx.lineTo(46, 110);
+      ctx.lineTo(62, 112);
+      ctx.stroke();
+
+      // Front leg (active bouncing leg!)
+      ctx.strokeStyle = fillMain;
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.moveTo(2, 34);
+      ctx.lineTo(54, 34 + kneeLift);
+      ctx.lineTo(58, 108 + heelLift);
+      ctx.lineTo(78, 112); // toe stays pivoted near ground!
+      ctx.stroke();
+
+      // Kinetic bounce motion lines beside knee & heel
+      if (bounceLeg) {
+        const alpha1 = 0.35 + 0.55 * bounceOsc;
+        ctx.strokeStyle = `rgba(255,255,255,${alpha1.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(64, 52 + kneeLift * 0.6, 15, -0.8, 0.8);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255,255,255,${(alpha1 * 0.55).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(70, 52 + kneeLift * 0.6, 23, -0.7, 0.7);
+        ctx.stroke();
+      }
+
+      // Torso (slightly leaning forward attentively)
+      ctx.fillStyle = fillMain;
+      if (highlight) {
+        ctx.shadowColor = 'rgba(255,255,255,0.24)';
+        ctx.shadowBlur = 18;
+      }
+      ctx.beginPath();
+      ctx.moveTo(-24, -42 + breath);
+      ctx.quadraticCurveTo(2, -48 + breath, 22, -38 + breath);
+      ctx.lineTo(24, 32 + breath * 0.3);
+      ctx.quadraticCurveTo(22, 46, 4, 46);
+      ctx.lineTo(-18, 44);
+      ctx.quadraticCurveTo(-30, 42, -28, 26 + breath * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Arm (either resting, tapping fingers on desk, or spinning pen)
+      const tapOffset = tapHand ? Math.abs(Math.sin(t * 25.0)) * -10 : 0;
+      ctx.strokeStyle = fillMain;
+      ctx.lineWidth = 13;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(6, -26 + breath);
+      ctx.lineTo(36, 4 + breath * 0.5);
+      ctx.lineTo(74, -2 + tapOffset);
+      ctx.stroke();
+
+      // Spinning pen in hand!
+      if (spinPen) {
+        ctx.save();
+        ctx.translate(80, -8 + tapOffset);
+        ctx.rotate(t * 9.5);
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 5;
+        ctx.shadowColor = 'rgba(255,255,255,0.7)';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(-26, 0);
+        ctx.lineTo(26, 0);
+        ctx.stroke();
+        // Motion blur arc
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, -0.7, 0.2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, Math.PI - 0.7, Math.PI + 0.2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Finger tap concentric ripples on desk
+      if (tapHand) {
+        for (let k = 0; k < 2; k++) {
+          const rp = ((t * 3.8 + k * 0.5) % 1);
+          ctx.strokeStyle = `rgba(255,255,255,${((1 - rp) * 0.65).toFixed(2)})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(80, 6, 8 + rp * 34, 3 + rp * 11, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // Head with subtle attentive tilt
+      const headTilt = Math.sin(t * 1.4) * 0.04;
+      ctx.save();
+      ctx.translate(4, -84 + breath * 1.2);
+      ctx.rotate(headTilt);
+      ctx.fillStyle = fillMain;
+      if (highlight) {
+        ctx.shadowColor = 'rgba(255,255,255,0.30)';
+        ctx.shadowBlur = 20;
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 33, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Side/3-quarter dot eyes
+      ctx.fillStyle = faceColor;
+      ctx.strokeStyle = faceColor;
+      ctx.lineWidth = 3;
+      if (isBlinking) {
+        ctx.beginPath();
+        ctx.moveTo(4, -3); ctx.lineTo(11, -3);
+        ctx.moveTo(17, -3); ctx.lineTo(23, -3);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(8, -3, 3.4, 0, Math.PI * 2);
+        ctx.arc(20, -3, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      if (mood === 'calm') {
+        ctx.arc(15, 7, 6, 0.1 * Math.PI, 0.85 * Math.PI);
+      } else {
+        ctx.moveTo(10, 11);
+        ctx.lineTo(20, 11);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw signature glowing white side-profile head silhouette with internal
+   * neural-network graph (matching @yourmindexplaineddaily's avatar & brain visuals).
+   */
+  function drawNeuralHead(cx, cy, radius, t, mode = 'active_firing', motionRipples = false) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    const active = mode === 'active_firing' || mode === 'intro' || mode === 'outro';
+    const locked = mode === 'dim_locked';
+
+    // Outer ambient aura
+    const auraRad = radius * (active ? 1.85 + 0.08 * Math.sin(t * 2.4) : 1.45);
+    const ag = ctx.createRadialGradient(0, 0, radius * 0.25, 0, 0, auraRad);
+    ag.addColorStop(0, active ? 'rgba(255,255,255,0.22)' : 'rgba(150,155,175,0.10)');
+    ag.addColorStop(0.55, active ? 'rgba(255,255,255,0.06)' : 'rgba(100,105,120,0.02)');
+    ag.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ag;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraRad, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Motion ripples rising from below into the brain!
+    if (motionRipples) {
+      for (let i = 0; i < 4; i++) {
+        const prog = ((t * 0.75 + i * 0.25) % 1);
+        const ry = radius * 1.45 - prog * radius * 1.35;
+        const rw = radius * (0.45 + (1 - prog) * 0.55);
+        ctx.strokeStyle = `rgba(255,255,255,${(Math.sin(prog * Math.PI) * 0.45).toFixed(3)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, ry, rw, 14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Smooth human side-profile silhouette path
+    const s = radius / 120;
+    ctx.save();
+    ctx.scale(s, s);
+    ctx.beginPath();
+    // Back of neck -> cranium -> forehead -> nose -> lips -> chin -> front neck
+    ctx.moveTo(-48, 138);
+    ctx.bezierCurveTo(-50, 96, -78, 72, -96, 36);
+    ctx.bezierCurveTo(-118, -14, -108, -86, -54, -118);
+    ctx.bezierCurveTo(6, -146, 86, -124, 104, -64);
+    ctx.bezierCurveTo(110, -44, 108, -28, 106, -16);
+    // Nose bridge & tip
+    ctx.lineTo(124, 14);
+    ctx.quadraticCurveTo(128, 24, 114, 28);
+    // Upper/lower lips
+    ctx.lineTo(106, 32);
+    ctx.lineTo(112, 42);
+    ctx.lineTo(104, 48);
+    ctx.lineTo(110, 56);
+    // Chin & jaw
+    ctx.quadraticCurveTo(106, 84, 78, 90);
+    ctx.bezierCurveTo(56, 94, 44, 104, 42, 138);
+    ctx.closePath();
+
+    // Fill silhouette
+    if (locked) {
+      ctx.fillStyle = '#4B4B56';
+      ctx.shadowColor = 'rgba(255,255,255,0.08)';
+      ctx.shadowBlur = 16;
+    } else {
+      ctx.fillStyle = '#F2F2F8';
+      ctx.shadowColor = 'rgba(255,255,255,0.42)';
+      ctx.shadowBlur = 32;
+    }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Neural-network graph inside the brain region (shifted slightly back/up inside cranium)
+    const bx = -6;
+    const by = -28;
+    const br = 82;
+
+    // Edges
+    for (let eIdx = 0; eIdx < BRAIN_EDGES.length; eIdx++) {
+      const [i, j] = BRAIN_EDGES[eIdx];
+      const n1 = BRAIN_NODES[i];
+      const n2 = BRAIN_NODES[j];
+      const x1 = bx + n1.x * br;
+      const y1 = by + n1.y * br;
+      const x2 = bx + n2.x * br;
+      const y2 = by + n2.y * br;
+
+      ctx.strokeStyle = locked ? 'rgba(18,18,24,0.62)' : 'rgba(14,14,20,0.85)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Traveling synaptic pulse along edges when active!
+      if (mode === 'active_firing' || mode === 'intro' || mode === 'outro') {
+        const speed = mode === 'active_firing' ? 1.55 : 0.65;
+        const prog = ((t * speed + eIdx * 0.19) % 1);
+        const px = lerp(x1, x2, prog);
+        const py = lerp(y1, y2, prog);
+        const pulseAlpha = Math.sin(prog * Math.PI) * (mode === 'active_firing' ? 1.0 : 0.55);
+        ctx.fillStyle = `rgba(255,255,255,${pulseAlpha.toFixed(2)})`;
+        ctx.shadowColor = '#FFFFFF';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(px, py, mode === 'active_firing' ? 4.2 : 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // Nodes
+    for (let nIdx = 0; nIdx < BRAIN_NODES.length; nIdx++) {
+      const nd = BRAIN_NODES[nIdx];
+      const nx = bx + nd.x * br;
+      const ny = by + nd.y * br;
+      const pulse = active ? 0.5 + 0.5 * Math.sin(t * (mode === 'active_firing' ? 7.5 : 3.0) + nIdx * 1.1) : 0;
+
+      ctx.fillStyle = '#0D0D12';
+      ctx.beginPath();
+      ctx.arc(nx, ny, 7.2 + pulse * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (mode === 'active_firing' && pulse > 0.6) {
+        ctx.fillStyle = `rgba(255,255,255,${((pulse - 0.6) * 2.2).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Padlock icon overlay when dim_locked
+    if (locked) {
+      ctx.save();
+      ctx.translate(bx, by + 4);
+      // Dark backdrop disc
+      ctx.fillStyle = 'rgba(11,11,15,0.88)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // Shackle
+      ctx.strokeStyle = '#E4E4EE';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, -8, 12, Math.PI, 0);
+      ctx.stroke();
+      // Body
+      ctx.fillStyle = '#E4E4EE';
+      ctx.beginPath();
+      ctx.roundRect(-17, -6, 34, 26, 6);
+      ctx.fill();
+      // Keyhole
+      ctx.fillStyle = '#111116';
+      ctx.beginPath();
+      ctx.arc(0, 5, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(-1.8, 7, 3.6, 8);
+      ctx.restore();
+    }
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // --- Scene Renderers ---
+
+  function renderSceneContent(scene, localT, stageRect) {
+    const { x, y, w, h } = stageRect;
+    const cx = x + w * 0.5;
+    const isLandscape = w > h;
+    // Center of visual stage
+    const vy = isLandscape ? (y + h * 0.56) : (y + h * 0.48);
+    const unitScale = isLandscape ? (h / 1080) * 1.05 : (w / 1080) * 1.08;
+    const props = scene.props || {};
+
+    switch (scene.scene_type) {
+      case 'spotlight_seated': {
+        drawFloorLine(cx, vy + 130 * unitScale, w * 0.34);
+        drawSeatedFigure({
+          x: cx,
+          y: vy + 10 * unitScale,
+          scale: 1.25 * unitScale,
+          facing: props.facing !== undefined ? props.facing : 1,
+          highlight: !!props.glow,
+          bounceLeg: props.pose === 'bounce_leg',
+          aura: props.pose === 'calm_aura',
+          mood: props.pose === 'calm_aura' ? 'calm' : 'neutral',
+          t: localT,
+        });
+        // Subtle floating thinking dots if pose === 'thinking'
+        if (props.pose === 'thinking') {
+          for (let i = 0; i < 3; i++) {
+            const dy = Math.sin(localT * 3.5 - i * 0.8) * 6;
+            ctx.fillStyle = `rgba(255,255,255,${(0.35 + i * 0.22).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(cx + (68 + i * 26) * unitScale, vy - (115 + i * 24) * unitScale + dy, (6 + i * 3) * unitScale, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        break;
+      }
+
+      case 'desk_fidget': {
+        const floorY = vy + 145 * unitScale;
+        drawFloorLine(cx, floorY, w * 0.42);
+        const s = 1.22 * unitScale;
+
+        // Desk & glowing minimalist monitor on right side
+        ctx.save();
+        ctx.translate(cx, vy + 20 * unitScale);
+        ctx.scale(s, s);
+
+        // Soft monitor screen glow cone
+        const mg = ctx.createRadialGradient(132, -48, 8, 92, -30, 145);
+        mg.addColorStop(0, 'rgba(255,255,255,0.22)');
+        mg.addColorStop(0.5, 'rgba(200,210,240,0.06)');
+        mg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(98, -36, 145, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Desk surface & leg
+        ctx.strokeStyle = '#7A7A86';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(22, 6);
+        ctx.lineTo(188, 6);
+        ctx.moveTo(166, 6);
+        ctx.lineTo(166, 114);
+        ctx.moveTo(42, 6);
+        ctx.lineTo(42, 114);
+        ctx.stroke();
+
+        // Monitor stand + angled screen
+        ctx.strokeStyle = '#B8B8C4';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(132, 4);
+        ctx.lineTo(140, -18);
+        ctx.moveTo(122, 4);
+        ctx.lineTo(154, 4);
+        ctx.stroke();
+
+        // Glowing monitor bezel
+        ctx.strokeStyle = '#F2F2FA';
+        ctx.lineWidth = 8;
+        ctx.shadowColor = 'rgba(255,255,255,0.45)';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.moveTo(152, -78);
+        ctx.lineTo(136, -16);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.restore();
+
+        const act = props.action || 'bounce_leg';
+        drawSeatedFigure({
+          x: cx - 52 * unitScale,
+          y: vy + 18 * unitScale,
+          scale: s,
+          facing: 1,
+          highlight: true,
+          bounceLeg: act === 'bounce_leg' || act === 'all',
+          tapHand: act === 'tap_fingers' || act === 'all',
+          spinPen: act === 'spin_pen' || act === 'all',
+          t: localT,
+        });
+        break;
+      }
+
+      case 'crowd_row': {
+        const count = props.count || 5;
+        const hiIdx = props.highlight_index !== undefined ? props.highlight_index : Math.floor(count / 2);
+        const spacing = (isLandscape ? 165 : 178) * unitScale;
+        const startX = cx - ((count - 1) * spacing) / 2;
+        const rowY = vy + 28 * unitScale;
+        drawFloorLine(cx, rowY + 120 * unitScale, w * 0.45);
+
+        // Overhead narrow spotlight specifically on the highlighted figure
+        const hiX = startX + hiIdx * spacing;
+        const beam = ctx.createLinearGradient(hiX, y + 60, hiX, rowY + 130 * unitScale);
+        beam.addColorStop(0, 'rgba(255,255,255,0.13)');
+        beam.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(hiX - 45 * unitScale, y + 60);
+        ctx.lineTo(hiX + 45 * unitScale, y + 60);
+        ctx.lineTo(hiX + 125 * unitScale, rowY + 130 * unitScale);
+        ctx.lineTo(hiX - 125 * unitScale, rowY + 130 * unitScale);
+        ctx.closePath();
+        ctx.fill();
+
+        for (let i = 0; i < count; i++) {
+          const isHi = i === hiIdx;
+          drawSeatedFigure({
+            x: startX + i * spacing,
+            y: rowY,
+            scale: (isHi ? 0.98 : 0.92) * unitScale,
+            facing: 0,
+            highlight: isHi,
+            dim: !isHi,
+            bounceLeg: isHi,
+            t: localT,
+            seedOffset: i * 0.9,
+          });
+        }
+        break;
+      }
+
+      case 'brain_network': {
+        const mode = props.mode || 'active_firing';
+        const rad = (isLandscape ? 190 : 215) * unitScale;
+        const enterScale = 0.92 + 0.08 * easeOutCubic(localT / 0.8);
+        drawNeuralHead(cx, vy + 10 * unitScale, rad * enterScale, localT, mode, !!props.motion_ripples);
+        break;
+      }
+
+      case 'idea_sparks': {
+        const rad = (isLandscape ? 155 : 170) * unitScale;
+        const headY = vy + 60 * unitScale;
+
+        // Branching luminous idea arcs radiating upward from mind
+        const branches = [
+          { ang: -2.25, len: 230, label: 'PATTERN' },
+          { ang: -1.85, len: 280, label: 'INSIGHT' },
+          { ang: -1.57, len: 315, label: 'SOLUTION' },
+          { ang: -1.29, len: 280, label: 'IDEA' },
+          { ang: -0.89, len: 230, label: 'FLOW' },
+        ];
+
+        const grow = easeOutCubic(localT / 1.4);
+        ctx.save();
+        for (let i = 0; i < branches.length; i++) {
+          const b = branches[i];
+          const delayGrow = easeOutCubic((localT - i * 0.14) / 1.1);
+          if (delayGrow <= 0) continue;
+
+          const startX = cx;
+          const startY = headY - rad * 0.35;
+          const len = b.len * unitScale * delayGrow;
+          const endX = startX + Math.cos(b.ang) * len;
+          const endY = startY + Math.sin(b.ang) * len;
+          const ctrlX = lerp(startX, endX, 0.5) + Math.sin(localT * 1.8 + i) * 14 * unitScale;
+          const ctrlY = lerp(startY, endY, 0.45) - 24 * unitScale;
+
+          const lg = ctx.createLinearGradient(startX, startY, endX, endY);
+          lg.addColorStop(0, 'rgba(255,255,255,0.12)');
+          lg.addColorStop(1, 'rgba(255,255,255,0.85)');
+          ctx.strokeStyle = lg;
+          ctx.lineWidth = 3 * unitScale;
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+          ctx.stroke();
+
+          // Glowing spark star at tip
+          const pulse = 0.7 + 0.3 * Math.sin(localT * 5.0 + i * 1.4);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.shadowColor = 'rgba(255,255,255,0.9)';
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.arc(endX, endY, (7 + 3 * pulse) * unitScale, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Expanding soft ring
+          const ringP = ((localT * 0.8 + i * 0.22) % 1);
+          ctx.strokeStyle = `rgba(255,255,255,${((1 - ringP) * 0.45).toFixed(2)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(endX, endY, (10 + ringP * 26) * unitScale, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        drawNeuralHead(cx, headY, rad * (0.95 + 0.05 * grow), localT, 'active_firing', false);
+        break;
+      }
+
+      case 'dual_meters': {
+        const bars = props.bars || [
+          { label: 'ATTENTION', from: 0.78, to: 0.80, tag: 'STEADY', highlight: false },
+          { label: 'MEMORY', from: 0.76, to: 0.78, tag: 'INTACT', highlight: false },
+          { label: 'CREATIVE THINKING', from: 0.32, to: 0.92, tag: '+BOOSTED', highlight: true },
+        ];
+        const barW = Math.min(w * 0.74, 760);
+        const barH = 26 * unitScale;
+        const rowGap = 112 * unitScale;
+        const startY = vy - ((bars.length - 1) * rowGap) / 2;
+        const leftX = cx - barW / 2;
+
+        ctx.save();
+        for (let i = 0; i < bars.length; i++) {
+          const b = bars[i];
+          const by = startY + i * rowGap;
+          const anim = easeInOutCubic((localT - 0.35 - i * 0.22) / 1.45);
+          const val = lerp(b.from, b.to, anim);
+
+          // Label + Status tag
+          ctx.font = `700 ${Math.round(32 * unitScale)}px "Roboto Condensed", "Roboto", sans-serif`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = b.highlight ? '#FFFFFF' : '#A6A6B4';
+          ctx.fillText(b.label, leftX, by - 14 * unitScale);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = b.highlight ? '#FFFFFF' : '#7E7E8C';
+          ctx.fillText(b.tag || `${Math.round(val * 100)}%`, leftX + barW, by - 14 * unitScale);
+
+          // Track background
+          ctx.fillStyle = 'rgba(255,255,255,0.09)';
+          ctx.beginPath();
+          ctx.roundRect(leftX, by, barW, barH, barH / 2);
+          ctx.fill();
+
+          // Filled bar
+          const fillW = Math.max(barH, barW * val);
+          if (b.highlight) {
+            ctx.shadowColor = 'rgba(255,255,255,0.55)';
+            ctx.shadowBlur = 22;
+            ctx.fillStyle = '#FFFFFF';
+          } else {
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#8C8C9A';
+          }
+          ctx.beginPath();
+          ctx.roundRect(leftX, by, fillW, barH, barH / 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Subtle glowing dot at leading edge
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(leftX + fillW - barH / 2, by + barH / 2, barH * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        break;
+      }
+
+      case 'split_compare': {
+        const leftLabel = props.left_label || 'FORCED STILLNESS';
+        const rightLabel = props.right_label || 'NATURAL MOTION';
+        const boxW = isLandscape ? w * 0.34 : w * 0.72;
+        const boxH = isLandscape ? h * 0.48 : 275 * unitScale;
+
+        const p1 = isLandscape
+          ? { x: cx - w * 0.21, y: vy + 10 * unitScale }
+          : { x: cx, y: vy - 155 * unitScale };
+        const p2 = isLandscape
+          ? { x: cx + w * 0.21, y: vy + 10 * unitScale }
+          : { x: cx, y: vy + 160 * unitScale };
+
+        // Panel 1: Still / Restricted
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.setLineDash([10, 8]);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(p1.x - boxW / 2, p1.y - boxH / 2, boxW, boxH, 24);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = `700 ${Math.round(30 * unitScale)}px "Roboto Condensed", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#787886';
+        ctx.fillText(leftLabel, p1.x, p1.y - boxH / 2 + 40 * unitScale);
+        drawSeatedFigure({
+          x: p1.x, y: p1.y + 28 * unitScale, scale: 0.72 * unitScale,
+          facing: 0, dim: true, highlight: false, bounceLeg: false, t: localT,
+        });
+
+        // Panel 2: Free Motion / Glowing
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = 'rgba(255,255,255,0.25)';
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.roundRect(p2.x - boxW / 2, p2.y - boxH / 2, boxW, boxH, 24);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(rightLabel, p2.x, p2.y - boxH / 2 + 40 * unitScale);
+        drawSeatedFigure({
+          x: p2.x - 16 * unitScale, y: p2.y + 28 * unitScale, scale: 0.74 * unitScale,
+          facing: 1, highlight: true, bounceLeg: true, aura: true, mood: 'calm', t: localT,
+        });
+        ctx.restore();
+        break;
+      }
+
+      case 'outro_cta': {
+        const rad = (isLandscape ? 125 : 145) * unitScale;
+        const enter = easeOutBack(localT / 0.85);
+        drawNeuralHead(cx, vy - 85 * unitScale, rad * enter, localT, 'outro', false);
+
+        const titleFade = easeOutCubic((localT - 0.25) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = titleFade;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.font = `700 ${Math.round(78 * unitScale)}px "Bebas Neue", "Roboto Condensed", sans-serif`;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(255,255,255,0.28)';
+        ctx.shadowBlur = 18;
+        ctx.fillText(props.brand_title || 'YOUR MIND, EXPLAINED DAILY', cx, vy + 128 * unitScale);
+        ctx.shadowBlur = 0;
+
+        ctx.font = `400 ${Math.round(33 * unitScale)}px "Roboto", "Liberation Sans", sans-serif`;
+        ctx.fillStyle = '#B8B8C6';
+        ctx.fillText(props.cta_line || 'Follow to understand how people think.', cx, vy + 195 * unitScale);
+
+        // Handle pill
+        const handleText = props.handle || '@yourmindexplaineddaily';
+        ctx.font = `600 ${Math.round(30 * unitScale)}px "Roboto", "Liberation Sans", sans-serif`;
+        const tw = ctx.measureText(handleText).width + 58 * unitScale;
+        const pillY = vy + 266 * unitScale;
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(cx - tw / 2, pillY - 26 * unitScale, tw, 52 * unitScale, 26 * unitScale);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(handleText, cx, pillY + 1);
+        ctx.restore();
+        break;
+      }
+    }
+  }
+
+  // --- Typography Overlays ---
+
+  function wrapLines(text, maxWidth) {
+    const words = text.split(/\s+/);
+    const lines = [];
+    let current = '';
+    for (const word of words) {
+      const test = current ? current + ' ' + word : word;
+      if (ctx.measureText(test).width > maxWidth && current) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = test;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  }
+
+  function drawSceneTypography(scene, localT, stageRect) {
+    if (scene.scene_type === 'outro_cta') return;
+    const { x, y, w, h } = stageRect;
+    const cx = x + w * 0.5;
+    const isLandscape = w > h;
+    const scale = isLandscape ? (h / 1080) : (w / 1080);
+
+    // 1. Primary Bold Condensed Uppercase Headline (upper safe zone)
+    if (scene.headline) {
+      const enter = easeOutCubic(localT / 0.55);
+      const slideY = (1 - enter) * 22 * scale;
+      const headSize = Math.round((isLandscape ? 82 : 96) * scale);
+      const headY = isLandscape ? (y + h * 0.14) : (y + h * 0.175);
+
+      ctx.save();
+      ctx.globalAlpha = enter;
+      ctx.font = `700 ${headSize}px "Bebas Neue", "Roboto Condensed", "Noto Sans", "Noto Sans CJK SC", "Liberation Sans", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = 'rgba(0,0,0,0.75)';
+      ctx.shadowBlur = 16;
+
+      const lines = wrapLines(scene.headline.toUpperCase(), w * 0.82);
+      const lineH = headSize * 1.06;
+      const startY = headY - ((lines.length - 1) * lineH) / 2 + slideY;
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, cx, startY + idx * lineH);
+      });
+      ctx.restore();
+    }
+
+    // 2. Supporting Narrative Sub-Caption (comfortably above IG bottom UI safe zone)
+    if (scene.caption) {
+      const enter = easeOutCubic((localT - 0.22) / 0.6);
+      const slideY = (1 - enter) * 14 * scale;
+      const capSize = Math.round((isLandscape ? 32 : 38) * scale);
+      const capY = isLandscape ? (y + h * 0.87) : (y + h * 0.725);
+
+      ctx.save();
+      ctx.globalAlpha = enter;
+      ctx.font = `400 ${capSize}px "Roboto", "Noto Sans", "Noto Sans CJK SC", "Liberation Sans", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Parse *highlighted* spans into ordered word tokens so repeated words outside *...* aren't affected
+      const rawTokens = [];
+      const spanRe = /(\*[^*]+\*|[^*]+)/g;
+      let m;
+      while ((m = spanRe.exec(scene.caption)) !== null) {
+        const seg = m[0];
+        const isEmph = seg.startsWith('*') && seg.endsWith('*');
+        const text = isEmph ? seg.slice(1, -1) : seg;
+        for (const w of text.trim().split(/\s+/)) {
+          if (w) rawTokens.push({ word: w, emph: isEmph });
+        }
+      }
+
+      // Wrap token list into lines respecting max width
+      const tokenLines = [];
+      let curLine = [];
+      let curLineW = 0;
+      const maxCapW = w * 0.78;
+      for (const tok of rawTokens) {
+        ctx.font = `${tok.emph ? 600 : 400} ${capSize}px "Roboto", "Liberation Sans", sans-serif`;
+        const spaceW = curLine.length ? ctx.measureText(' ').width : 0;
+        const tokW = ctx.measureText(tok.word).width;
+        if (curLine.length && curLineW + spaceW + tokW > maxCapW) {
+          tokenLines.push({ tokens: curLine, width: curLineW });
+          curLine = [tok];
+          curLineW = tokW;
+        } else {
+          curLine.push(tok);
+          curLineW += spaceW + tokW;
+        }
+      }
+      if (curLine.length) tokenLines.push({ tokens: curLine, width: curLineW });
+
+      const lineH = capSize * 1.42;
+      const startY = capY - ((tokenLines.length - 1) * lineH) / 2 + slideY;
+
+      tokenLines.forEach((lineObj, lIdx) => {
+        const ly = startY + lIdx * lineH;
+        let curX = cx - lineObj.width / 2;
+        ctx.textAlign = 'left';
+        lineObj.tokens.forEach((tok, ti) => {
+          ctx.font = `${tok.emph ? 600 : 400} ${capSize}px "Roboto", "Liberation Sans", sans-serif`;
+          ctx.fillStyle = tok.emph ? '#FFFFFF' : '#AEAEBC';
+          ctx.fillText(tok.word, curX, ly);
+          curX += ctx.measureText(tok.word + (ti < lineObj.tokens.length - 1 ? ' ' : '')).width;
+        });
+      });
+      ctx.textAlign = 'center';
+      ctx.restore();
+    }
+  }
+
+  function drawGlobalChrome(t, stageRect) {
+    if (!STORYBOARD) return;
+    const total = STORYBOARD._totalDuration || 1;
+    const prog = clamp(t / total, 0, 1);
+    const { x, y, w, h } = stageRect;
+
+    // Minimalist hairline progress bar at top edge
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(x + 48, y + 18, w - 96, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillRect(x + 48, y + 18, (w - 96) * prog, 3);
+
+    // Subtle handle watermark (hidden on outro card where handle is prominent)
+    const activeScene = STORYBOARD.scenes.find(s => t >= s._start && t < s._end) || STORYBOARD.scenes[STORYBOARD.scenes.length - 1];
+    if (STORYBOARD.handle && activeScene && activeScene.scene_type !== 'outro_cta') {
+      const isLandscape = w > h;
+      const wmY = isLandscape ? (y + h - 24) : (y + h * 0.795);
+      ctx.save();
+      ctx.font = `500 ${isLandscape ? 20 : 25}px "Roboto", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(200, 200, 214, 0.42)';
+      ctx.fillText(STORYBOARD.handle, x + w * 0.5, wmY);
+      ctx.restore();
+    }
+  }
+
+  // --- Main Deterministic Frame Renderer ---
+  window.renderAt = function(t) {
+    if (!STORYBOARD || !STORYBOARD.scenes || STORYBOARD.scenes.length === 0) return;
+
+    // Determine active stage rectangle
+    let stageRect;
+    if (ASPECT === '16:9-in-9:16') {
+      const sw = WIDTH;
+      const sh = Math.round(WIDTH * 9 / 16);
+      stageRect = { x: 0, y: Math.round((HEIGHT - sh) / 2), w: sw, h: sh };
+    } else {
+      stageRect = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
+    }
+
+    const total = STORYBOARD._totalDuration;
+    const clampedT = clamp(t, 0, total - 0.0001);
+    const scenes = STORYBOARD.scenes;
+    let idx = scenes.findIndex(s => clampedT >= s._start && clampedT < s._end);
+    if (idx < 0) idx = scenes.length - 1;
+
+    const current = scenes[idx];
+    const localT = clampedT - current._start;
+    const fadeDur = 0.42;
+
+    drawBackground(clampedT, stageRect, current.spotlight !== undefined ? current.spotlight : 1.0);
+
+    // Smooth crossfade from previous scene during entry window
+    if (idx > 0 && localT < fadeDur) {
+      const prev = scenes[idx - 1];
+      const prevLocalT = clampedT - prev._start;
+      const alphaOut = 1 - easeInOutCubic(localT / fadeDur);
+      const alphaIn = easeInOutCubic(localT / fadeDur);
+
+      ctx.save();
+      ctx.globalAlpha = alphaOut;
+      renderSceneContent(prev, prevLocalT, stageRect);
+      drawSceneTypography(prev, prevLocalT, stageRect);
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = alphaIn;
+      renderSceneContent(current, localT, stageRect);
+      drawSceneTypography(current, localT, stageRect);
+      ctx.restore();
+    } else {
+      // Fade in first scene & fade out final scene cleanly
+      let globalFade = 1.0;
+      if (idx === 0 && localT < 0.6) {
+        globalFade = easeOutCubic(localT / 0.6);
+      } else if (idx === scenes.length - 1 && (current._end - clampedT) < 0.8) {
+        globalFade = easeOutCubic((current._end - clampedT) / 0.8);
+      }
+      ctx.save();
+      ctx.globalAlpha = globalFade;
+      renderSceneContent(current, localT, stageRect);
+      drawSceneTypography(current, localT, stageRect);
+      ctx.restore();
+    }
+
+    drawGlobalChrome(clampedT, stageRect);
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+{
+  "title": "Why Do Men Cry So Much Less Than Women?",
+  "handle": "@yourmindexplaineddaily",
+  "renderer": "story_renderer.html",
+  "aspect": "16:9-in-9:16",
+  "mood": "melancholic",
+  "bpm": 84,
+  "voice": "en-US-AvaNeural",
+  "caption_post": "Why do men cry so much less than women?\n\nCrying less doesn't necessarily mean feeling less. Social expectations can teach men to conceal their emotions from a young age, making emotional vulnerability increasingly difficult even around the people they trust.\n\nFollow @yourmindexplaineddaily for more insights into how people think.\n\nSources:\nAPA Monitor on Psychology — \"By the numbers: Shedding tears\"\nFrontiers in Psychology — \"The Relationship of Gender Roles and Beliefs to Crying in an International Sample\"\n\n#mensmentalhealth #psychology #emotions #emotionalsuppression #humanbehavior",
+  "scenes": [
+    {
+      "duration": 6.0,
+      "scene_type": "cinema_opening",
+      "narration": "Why do men cry so much less than women? It's not because they feel any less.",
+      "cues": [
+        { "start": 0.0, "text": "WHY DO MEN CRY\nSO MUCH LESS THAN WOMEN?" },
+        { "start": 3.0, "text": "IT'S NOT BECAUSE THEY'RE\n*LESS EMOTIONAL*" }
+      ]
+    },
+    {
+      "duration": 6.0,
+      "scene_type": "feelings_gauge_chest",
+      "narration": "The truth is far more complicated. Inside, they carry the exact same emotions.",
+      "cues": [
+        { "start": 0.0, "text": "THE TRUTH IS\n*FAR MORE COMPLICATED*" },
+        { "start": 3.1, "text": "THEY CARRY THE EXACT\nSAME *EMOTIONS* INSIDE" }
+      ]
+    },
+    {
+      "duration": 6.5,
+      "scene_type": "research_globe_chart",
+      "narration": "Across 37 countries, women cry 30 to 64 times a year. Men, just 5 to 17.",
+      "cues": [
+        { "start": 0.0, "text": "RESEARCH SPANNING\n*37 COUNTRIES*" },
+        { "start": 3.2, "text": "WOMEN: 30 TO 64 TIMES\nMEN: JUST *5 TO 17*" }
+      ]
+    },
+    {
+      "duration": 4.2,
+      "scene_type": "babies_cribs",
+      "narration": "Yet as babies, boys and girls cry just as often.",
+      "cues": [
+        { "start": 0.0, "text": "YET AS BABIES, BOYS AND GIRLS\nCRY JUST AS OFTEN" }
+      ]
+    },
+    {
+      "duration": 6.3,
+      "scene_type": "playground_conditioning",
+      "narration": "A little boy scrapes his knee. Instead of comfort, he's told to be a man.",
+      "cues": [
+        { "start": 0.0, "text": "IMAGINE A LITTLE BOY\nWHO SCRAPES HIS *KNEE*" },
+        { "start": 3.0, "text": "INSTEAD OF COMFORT,\nHE'S TOLD TO *BE A MAN*" }
+      ]
+    },
+    {
+      "duration": 6.5,
+      "scene_type": "polaroids_diagram",
+      "narration": "Those words teach him tears mean weakness, not a natural response to pain.",
+      "cues": [
+        { "start": 0.0, "text": "YEARS OF QUIET LESSONS\nSHAPING HOW HE FEELS" },
+        { "start": 3.2, "text": "TEACHING HIM TEARS MEAN\n*WEAKNESS*, NOT PAIN" }
+      ]
+    },
+    {
+      "duration": 6.5,
+      "scene_type": "swallow_mask",
+      "narration": "So he learns to swallow everything he feels, and smile like nothing is wrong.",
+      "cues": [
+        { "start": 0.0, "text": "SO HE LEARNS TO SWALLOW\nEVERYTHING HE FEELS" },
+        { "start": 3.3, "text": "AND CONVINCE EVERYONE\nTHAT NOTHING IS WRONG" }
+      ]
+    },
+    {
+      "duration": 6.0,
+      "scene_type": "cafe_anger",
+      "narration": "Because it's easier to let sadness come out as anger than admit how deeply it hurts.",
+      "cues": [
+        { "start": 0.0, "text": "SADNESS COMES OUT\nAS *ANGER* INSTEAD" },
+        { "start": 2.7, "text": "HIDING WHAT HE *REALLY*\nWANTS TO LET OUT" }
+      ]
+    },
+    {
+      "duration": 6.0,
+      "scene_type": "bench_to_alone",
+      "dark_mood": true,
+      "narration": "He spends all day laughing with friends, only to break down once he's finally alone.",
+      "cues": [
+        { "start": 0.0, "text": "AN ENTIRE DAY LAUGHING\nWITH EVERYONE AROUND" },
+        { "start": 3.0, "text": "ONLY TO BREAK DOWN\nWHEN HE'S *FINALLY ALONE*" }
+      ]
+    },
+    {
+      "duration": 6.0,
+      "scene_type": "cinema_outro",
+      "narration": "The better he gets at pretending, the harder it is to see how much he's hurting.",
+      "cues": [
+        { "start": 0.0, "text": "THE BETTER HE GETS\nAT PRETENDING..." },
+        { "start": 2.8, "text": "THE HARDER IT IS TO SEE\n*HOW MUCH HE'S HURTING*" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+# Ignore personal/licensed audio files and rendered outputs
+assets/*.mp3
+assets/*.wav
+assets/*.m4a
+assets/*.ogg
+output/
+*.mp4
+*.wav
+__pycache__/
+*.pyc
+.venv/
+.DS_Store

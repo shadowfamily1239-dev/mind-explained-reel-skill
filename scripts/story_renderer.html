@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mind Explained Story Renderer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    display: block;
+    background: #000000;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+(() => {
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  const AMBER = '#F5A623';
+  const AMBER_GLOW = 'rgba(245, 166, 35, 0.55)';
+  const WHITE = '#FFFFFF';
+  const GRAY_FIG = '#7E7E88';
+  const GRAY_DARK = '#3E3E46';
+  const SEAT_FILL = '#16161B';
+  const SEAT_STROKE = '#6C6C76';
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  const easeInOutCubic = t => {
+    t = clamp(t, 0, 1);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const easeOutBack = t => {
+    t = clamp(t, 0, 1);
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+
+  let STORYBOARD = null;
+  let WIDTH = 1080;
+  let HEIGHT = 1920;
+  let ASPECT = '16:9-in-9:16';
+
+  window.configureCanvas = function(w, h, aspect) {
+    WIDTH = w;
+    HEIGHT = h;
+    ASPECT = aspect || '16:9-in-9:16';
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+  };
+
+  window.loadStoryboard = function(data) {
+    STORYBOARD = data;
+    let cursor = 0;
+    for (const sc of STORYBOARD.scenes) {
+      sc._start = cursor;
+      sc._end = cursor + (sc.duration || 5.5);
+      cursor = sc._end;
+    }
+    STORYBOARD._totalDuration = cursor;
+  };
+
+  // --- Shared Primitives matching @yourmindexplaineddaily/reel/Dg1DI9AvAYK ---
+
+  function drawStageBackground(stage, t, darkMood = false) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const { x, y, w, h } = stage;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    const cx = x + w * 0.5;
+    const cy = y + h * 0.52;
+    const g = ctx.createRadialGradient(cx, cy, w * 0.04, cx, cy, w * 0.62);
+    if (darkMood) {
+      g.addColorStop(0, '#16161C');
+      g.addColorStop(0.55, '#0B0B0F');
+      g.addColorStop(1, '#030305');
+    } else {
+      g.addColorStop(0, '#1E1E24');
+      g.addColorStop(0.55, '#0F0F13');
+      g.addColorStop(1, '#040406');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, h);
+
+    // Subtle cinema floor reflection line
+    const floorY = y + h * 0.855;
+    const fg = ctx.createLinearGradient(x, floorY, x + w, floorY);
+    fg.addColorStop(0, 'rgba(255,255,255,0)');
+    fg.addColorStop(0.5, 'rgba(255,255,255,0.14)');
+    fg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.06, floorY);
+    ctx.lineTo(x + w * 0.94, floorY);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /**
+   * Iconic dome-shouldered minimalist figure directly modeled on final_step_42.png!
+   */
+  function drawPawnFigure(opts) {
+    const {
+      x, y, scale = 1.0,
+      color = WHITE,
+      glow = true,
+      hairBun = false,
+      expression = 'smile', // 'smile'|'neutral'|'crying'|'sad'|'angry'|'laugh'|'stern'
+      cryingTears = false,
+      t = 0,
+      tilt = 0,
+      alpha = 1.0,
+      legs = true,
+      dashed = false,
+    } = opts;
+
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.rotate(tilt);
+
+    const bob = Math.sin(t * 2.2) * 1.2;
+
+    if (glow && !dashed) {
+      ctx.shadowColor = color === AMBER ? AMBER_GLOW : 'rgba(255,255,255,0.42)';
+      ctx.shadowBlur = 18;
+    }
+
+    // Legs (two clean rounded vertical sticks)
+    if (legs) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      if (dashed) ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(-11, 36); ctx.lineTo(-11, 68);
+      ctx.moveTo(11, 36);  ctx.lineTo(11, 68);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Dome-shouldered rounded trapezoid torso (exact silhouette from screenshot!)
+    ctx.beginPath();
+    ctx.moveTo(-29, 36);
+    ctx.lineTo(-27, -6 + bob);
+    ctx.quadraticCurveTo(-26, -34 + bob, 0, -34 + bob);
+    ctx.quadraticCurveTo(26, -34 + bob, 27, -6 + bob);
+    ctx.lineTo(29, 36);
+    ctx.quadraticCurveTo(29, 41, 23, 41);
+    ctx.lineTo(-23, 41);
+    ctx.quadraticCurveTo(-29, 41, -29, 36);
+    ctx.closePath();
+
+    if (dashed) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    // Head + optional hair bun
+    const hy = -64 + bob * 1.1;
+    if (hairBun) {
+      ctx.beginPath();
+      ctx.arc(0, hy - 28, 12, 0, Math.PI * 2);
+      if (dashed) { ctx.stroke(); } else { ctx.fill(); }
+    }
+    ctx.beginPath();
+    ctx.arc(0, hy, 25, 0, Math.PI * 2);
+    if (dashed) {
+      ctx.strokeStyle = color;
+      ctx.setLineDash([6, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    // Facial expression
+    if (!dashed) {
+      const fc = '#121218';
+      ctx.fillStyle = fc;
+      ctx.strokeStyle = fc;
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+
+      if (expression === 'crying') {
+        // Squeezed closed eyes + open sobbing mouth + streaming tears
+        ctx.beginPath();
+        ctx.moveTo(-13, hy - 3); ctx.lineTo(-5, hy - 5);
+        ctx.moveTo(5, hy - 5);   ctx.lineTo(13, hy - 3);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, hy + 11, 7, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (expression === 'angry') {
+        // Furrowed brows + shouting mouth
+        ctx.beginPath();
+        ctx.moveTo(-13, hy - 8); ctx.lineTo(-4, hy - 3);
+        ctx.moveTo(13, hy - 8);  ctx.lineTo(4, hy - 3);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-8, hy - 1, 2.5, 0, Math.PI * 2);
+        ctx.arc(8, hy - 1, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(-8, hy + 7, 16, 8, 4);
+        ctx.fill();
+      } else if (expression === 'stern') {
+        ctx.beginPath();
+        ctx.moveTo(-13, hy - 7); ctx.lineTo(-4, hy - 4);
+        ctx.moveTo(13, hy - 7);  ctx.lineTo(4, hy - 4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-8, hy - 1, 2.6, 0, Math.PI * 2);
+        ctx.arc(8, hy - 1, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-7, hy + 10); ctx.lineTo(7, hy + 10);
+        ctx.stroke();
+      } else if (expression === 'laugh') {
+        ctx.beginPath();
+        ctx.arc(-8, hy - 3, 4, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(8, hy - 3, 4, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, hy + 5, 8, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Dot eyes
+        ctx.beginPath();
+        ctx.arc(-8, hy - 3, 3.0, 0, Math.PI * 2);
+        ctx.arc(8, hy - 3, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        if (expression === 'smile') {
+          ctx.arc(0, hy + 5, 8, 0.12 * Math.PI, 0.88 * Math.PI);
+        } else if (expression === 'sad') {
+          ctx.arc(0, hy + 14, 7, 1.15 * Math.PI, 1.85 * Math.PI);
+        } else {
+          ctx.moveTo(-7, hy + 9); ctx.lineTo(7, hy + 9);
+        }
+        ctx.stroke();
+      }
+
+      // Animated cascading tear streams
+      if (cryingTears) {
+        ctx.strokeStyle = 'rgba(235, 240, 255, 0.88)';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        for (const side of [-1, 1]) {
+          const tx = side * 9;
+          ctx.beginPath();
+          ctx.moveTo(tx, hy + 1);
+          ctx.lineTo(tx + side * 3, hy + 19);
+          ctx.stroke();
+          // Falling droplets
+          for (let d = 0; d < 2; d++) {
+            const p = ((t * 2.2 + d * 0.5 + (side > 0 ? 0.25 : 0)) % 1);
+            ctx.fillStyle = `rgba(235,240,255,${(1 - p).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(tx + side * (3 + p * 4), hy + 18 + p * 22, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawCinemaSeat(x, y, scale = 1.0, hasCup = false) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = SEAT_FILL;
+    ctx.strokeStyle = SEAT_STROKE;
+    ctx.lineWidth = 2.2;
+
+    // Backrest
+    ctx.beginPath();
+    ctx.roundRect(-52, -72, 104, 102, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Seat cushion
+    ctx.beginPath();
+    ctx.roundRect(-48, 22, 96, 22, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Armrests & vertical posts
+    ctx.beginPath();
+    ctx.roundRect(-64, 4, 15, 11, 4);
+    ctx.roundRect(49, 4, 15, 11, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-57, 15); ctx.lineTo(-57, 72);
+    ctx.moveTo(57, 15);  ctx.lineTo(57, 72);
+    ctx.stroke();
+
+    if (hasCup) {
+      // Soda cup & straw on right armrest
+      ctx.fillStyle = '#22222A';
+      ctx.strokeStyle = '#9A9AA6';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(51, 4); ctx.lineTo(63, 4); ctx.lineTo(66, -16); ctx.lineTo(48, -16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(57, -16); ctx.lineTo(60, -28);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawPopcornBucket(x, y, scale = 1.0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Puffy popcorn kernels on top
+    ctx.fillStyle = '#FFFFFF';
+    for (const [px, py, r] of [[-11, -18, 6], [-3, -21, 7], [6, -20, 6], [12, -16, 5], [0, -15, 6]]) {
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Striped trapezoid bucket
+    ctx.fillStyle = '#18181E';
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-16, -14); ctx.lineTo(16, -14); ctx.lineTo(12, 18); ctx.lineTo(-12, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Vertical white stripes
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(-7, -13, 4, 30);
+    ctx.fillRect(3, -13, 4, 30);
+
+    ctx.restore();
+  }
+
+  function drawSpeechBubble(x, y, text, opts = {}) {
+    const { spiky = false, scale = 1.0, tailDir = 'down-left', alpha = 1.0 } = opts;
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    ctx.font = '800 18px "Roboto", "Liberation Sans", sans-serif';
+    const tw = ctx.measureText(text).width;
+    const bw = Math.max(104, tw + 34);
+    const bh = 42;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.shadowColor = 'rgba(255,255,255,0.35)';
+    ctx.shadowBlur = 14;
+
+    if (spiky) {
+      // Dramatic comic shout bubble
+      const rx = bw * 0.58;
+      const ry = bh * 0.72;
+      ctx.beginPath();
+      const spikes = 14;
+      for (let i = 0; i < spikes * 2; i++) {
+        const ang = (i / (spikes * 2)) * Math.PI * 2;
+        const mult = i % 2 === 0 ? 1.18 : 0.88;
+        const px = Math.cos(ang) * rx * mult;
+        const py = Math.sin(ang) * ry * mult;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 12);
+      ctx.fill();
+      // Pointer tail
+      ctx.beginPath();
+      if (tailDir === 'down-left') {
+        ctx.moveTo(-bw * 0.25, bh / 2 - 2);
+        ctx.lineTo(-bw * 0.36, bh / 2 + 13);
+        ctx.lineTo(-bw * 0.08, bh / 2 - 2);
+      } else if (tailDir === 'down-right') {
+        ctx.moveTo(bw * 0.12, bh / 2 - 2);
+        ctx.lineTo(bw * 0.32, bh / 2 + 13);
+        ctx.lineTo(bw * 0.28, bh / 2 - 2);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#101015';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 0, 1);
+    ctx.restore();
+  }
+
+  function drawHudBox(x, y, w, h, title, alpha = 1.0) {
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.fillStyle = 'rgba(10, 10, 14, 0.88)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 1.8;
+    ctx.shadowColor = 'rgba(255,255,255,0.25)';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    if (title) {
+      ctx.font = '600 14px "Roboto", sans-serif';
+      ctx.fillStyle = '#E8E8F0';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(title.split('').join(' '), x + 12, y + 10);
+    }
+    ctx.restore();
+  }
+
+  function drawAmberOrbs(cx, cy, radius, t, showLabels = false) {
+    const orbs = [
+      { dx: -22, dy: -18, r: 10, label: 'HURT' },
+      { dx: 18,  dy: -16, r: 9,  label: 'SAD' },
+      { dx: -28, dy: 8,   r: 9,  label: 'LONELY' },
+      { dx: 0,   dy: -2,  r: 11, label: 'GRIEF' },
+      { dx: 24,  dy: 10,  r: 8.5, label: 'SCARED' },
+      { dx: -6,  dy: 22,  r: 9,  label: 'SHAME' },
+    ];
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (let i = 0; i < orbs.length; i++) {
+      const o = orbs[i];
+      const ox = o.dx * radius + Math.sin(t * 2.1 + i * 1.3) * 3;
+      const oy = o.dy * radius + Math.cos(t * 1.9 + i * 1.7) * 3;
+      const pulse = 0.88 + 0.16 * Math.sin(t * 3.4 + i);
+
+      const g = ctx.createRadialGradient(ox, oy, 1, ox, oy, o.r * radius * 2.2);
+      g.addColorStop(0, '#FFD27A');
+      g.addColorStop(0.35, AMBER);
+      g.addColorStop(1, 'rgba(245,166,35,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(ox, oy, o.r * radius * 2.2 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFBE4F';
+      ctx.beginPath();
+      ctx.arc(ox, oy, o.r * radius * 0.72 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (showLabels) {
+        ctx.font = '800 11px "Roboto Condensed", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(10,10,14,0.9)';
+        ctx.strokeText(o.label, ox, oy);
+        ctx.fillStyle = '#FFF8E8';
+        ctx.fillText(o.label, ox, oy);
+      }
+    }
+    ctx.restore();
+  }
+
+  // --- 10 Custom Story Scene Renderers ---
+
+  function renderScene(scene, localT, stage) {
+    const { x, y, w, h } = stage;
+    const cx = x + w * 0.5;
+    const cy = y + h * 0.56;
+    const s = w / 1080; // base 1080x608 widescreen scale
+
+    switch (scene.scene_type) {
+      case 'cinema_opening': {
+        // Dim background moviegoers
+        drawPawnFigure({ x: cx - 220 * s, y: cy - 30 * s, scale: 0.72 * s, color: '#383842', glow: false, hairBun: true, expression: 'crying', cryingTears: true, alpha: 0.55, t: localT });
+        drawPawnFigure({ x: cx + 275 * s, y: cy - 30 * s, scale: 0.72 * s, color: '#383842', glow: false, alpha: 0.42, t: localT });
+
+        // Row of 4 cinema chairs
+        const seatY = cy + 48 * s;
+        for (const dx of [-285, -95, 95, 285]) {
+          drawCinemaSeat(cx + dx * s, seatY, 1.15 * s, dx === 95);
+        }
+
+        // Gray crying woman in seat 2
+        drawPawnFigure({
+          x: cx - 95 * s, y: cy + 36 * s, scale: 1.05 * s,
+          color: GRAY_FIG, glow: false, hairBun: true, expression: 'crying', cryingTears: true, t: localT,
+        });
+        // Tissue box on her lap
+        ctx.fillStyle = '#2A2A32';
+        ctx.strokeStyle = '#B8B8C4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(cx - 118 * s, cy + 32 * s, 40 * s, 26 * s, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing white man in seat 3 holding popcorn
+        drawPawnFigure({
+          x: cx + 95 * s, y: cy + 36 * s, scale: 1.08 * s,
+          color: WHITE, glow: true, expression: 'neutral', t: localT,
+        });
+        drawPopcornBucket(cx + 114 * s, cy + 44 * s, 1.1 * s);
+        break;
+      }
+
+      case 'feelings_gauge_chest': {
+        // Left: Semicircular FEELINGS gauge swinging LOW -> HIGH
+        const gx = cx - 210 * s;
+        const gy = cy + 52 * s;
+        const gr = 128 * s;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 14 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(gx, gy, gr, Math.PI, 0);
+        ctx.stroke();
+
+        // Lit progress arc in amber
+        const sweep = easeInOutCubic(localT / 2.2);
+        const targetAng = lerp(Math.PI * 0.88, Math.PI * 0.08, sweep);
+        const ag = ctx.createLinearGradient(gx - gr, gy, gx + gr, gy);
+        ag.addColorStop(0, '#FFFFFF');
+        ag.addColorStop(1, AMBER);
+        ctx.strokeStyle = ag;
+        ctx.shadowColor = AMBER_GLOW;
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(gx, gy, gr, Math.PI, -targetAng);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Needle
+        const nAng = Math.PI + (Math.PI - targetAng);
+        ctx.strokeStyle = AMBER;
+        ctx.lineWidth = 5 * s;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx + Math.cos(nAng) * (gr - 16 * s), gy + Math.sin(nAng) * (gr - 16 * s));
+        ctx.stroke();
+        ctx.fillStyle = WHITE;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 10 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Gauge labels
+        ctx.font = `700 ${Math.round(18 * s)}px "Roboto", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#9A9AA8';
+        ctx.fillText('LOW', gx - gr, gy + 28 * s);
+        ctx.fillStyle = AMBER;
+        ctx.fillText('HIGH', gx + gr, gy + 28 * s);
+        ctx.fillStyle = '#E8E8F0';
+        ctx.font = `700 ${Math.round(20 * s)}px "Roboto Condensed", sans-serif`;
+        ctx.fillText('F E E L I N G S', gx, gy + 44 * s);
+        ctx.restore();
+
+        // Right: Glowing white figure with X-ray amber emotion orbs in chest
+        const fx = cx + 205 * s;
+        const fy = cy + 36 * s;
+        drawPawnFigure({
+          x: fx, y: fy, scale: 1.55 * s,
+          color: WHITE, glow: true, expression: 'neutral', legs: false, t: localT,
+        });
+        // Dark X-ray cavity inside chest
+        ctx.save();
+        ctx.fillStyle = 'rgba(12, 12, 18, 0.92)';
+        ctx.beginPath();
+        ctx.ellipse(fx, fy + 10 * s, 40 * s, 50 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        const orbScale = easeOutBack((localT - 0.5) / 0.8) * 1.25 * s;
+        if (orbScale > 0) drawAmberOrbs(fx, fy + 8 * s, orbScale, localT, true);
+        break;
+      }
+
+      case 'research_globe_chart': {
+        const splitT = 3.2;
+        if (localT < splitT) {
+          // Part A: Rotating 3D wireframe globe + RESEARCH 37 COUNTRIES counter
+          const gx = cx - 120 * s;
+          const gy = cy + 18 * s;
+          const R = 138 * s;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+          ctx.lineWidth = 2 * s;
+          ctx.shadowColor = 'rgba(255,255,255,0.28)';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(gx, gy, R, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          // Latitudes
+          for (const lat of [-0.55, 0, 0.55]) {
+            const ry = Math.abs(lat) * R;
+            const rx = Math.sqrt(Math.max(0, R * R - ry * ry));
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+            ctx.beginPath();
+            ctx.ellipse(gx, gy + lat * R, rx, rx * 0.22, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          // Rotating meridians
+          for (let i = 0; i < 6; i++) {
+            const ang = (localT * 0.65 + (i * Math.PI) / 6) % Math.PI;
+            const rx = Math.abs(Math.cos(ang)) * R;
+            ctx.strokeStyle = 'rgba(255,255,255,0.26)';
+            ctx.beginPath();
+            ctx.ellipse(gx, gy, Math.max(2, rx), R, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          // Glowing amber map pins
+          const pins = [[-0.4, -0.3], [0.15, -0.45], [0.5, -0.1], [-0.2, 0.35], [0.32, 0.25], [-0.55, 0.12]];
+          for (let i = 0; i < pins.length; i++) {
+            const px = gx + Math.sin(localT * 0.8 + i * 1.1) * R * 0.72;
+            const py = gy + pins[i][1] * R;
+            ctx.fillStyle = AMBER;
+            ctx.shadowColor = AMBER;
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(px, py, 5.5 * s, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.shadowBlur = 0;
+          ctx.restore();
+
+          // HUD box: RESEARCH -> 37 COUNTRIES
+          const countVal = Math.round(lerp(1, 37, easeOutCubic(localT / 1.9)));
+          drawHudBox(cx + 85 * s, cy - 62 * s, 265 * s, 136 * s, 'RESEARCH');
+          ctx.save();
+          ctx.fillStyle = WHITE;
+          ctx.font = `700 ${Math.round(64 * s)}px "Bebas Neue", sans-serif`;
+          ctx.textAlign = 'left';
+          ctx.fillText(String(countVal), cx + 104 * s, cy + 44 * s);
+          ctx.fillStyle = AMBER;
+          ctx.font = `700 ${Math.round(22 * s)}px "Roboto Condensed", sans-serif`;
+          ctx.fillText('COUNTRIES', cx + 180 * s, cy + 36 * s);
+          ctx.restore();
+        } else {
+          // Part B: TIMES CRYING PER YEAR teardrop dot-plot chart
+          const subT = localT - splitT;
+          const bw = 760 * s, bh = 250 * s;
+          const bx = cx - bw / 2, by = cy - bh / 2 + 12 * s;
+          drawHudBox(bx, by, bw, bh, 'TIMES CRYING PER YEAR');
+
+          const drawDropRow = (rowY, label, count, maxCount, col, rangeText, delay) => {
+            ctx.save();
+            ctx.font = `700 ${Math.round(22 * s)}px "Roboto Condensed", sans-serif`;
+            ctx.fillStyle = col;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, bx + 26 * s, rowY);
+
+            const shown = Math.floor(easeOutCubic((subT - delay) / 1.4) * count);
+            for (let i = 0; i < maxCount; i++) {
+              const dx = bx + 152 * s + (i % 16) * 28 * s;
+              const dy = rowY - 12 * s + Math.floor(i / 16) * 26 * s;
+              const active = i < shown;
+              ctx.fillStyle = active ? col : 'rgba(255,255,255,0.08)';
+              if (active) {
+                ctx.shadowColor = col === AMBER ? AMBER_GLOW : 'rgba(255,255,255,0.4)';
+                ctx.shadowBlur = 8;
+              } else {
+                ctx.shadowBlur = 0;
+              }
+              // Teardrop icon
+              ctx.beginPath();
+              ctx.moveTo(dx, dy - 8 * s);
+              ctx.quadraticCurveTo(dx + 7 * s, dy + 2 * s, dx, dy + 8 * s);
+              ctx.quadraticCurveTo(dx - 7 * s, dy + 2 * s, dx, dy - 8 * s);
+              ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+            ctx.font = `700 ${Math.round(32 * s)}px "Bebas Neue", sans-serif`;
+            ctx.textAlign = 'right';
+            ctx.fillStyle = col;
+            ctx.fillText(rangeText, bx + bw - 26 * s, rowY + 4 * s);
+            ctx.restore();
+          };
+
+          drawDropRow(by + 98 * s, 'WOMEN', 32, 32, '#E2E2EC', '30 - 64', 0.1);
+          drawDropRow(by + 190 * s, 'MEN', 9, 32, AMBER, '5 - 17', 0.45);
+        }
+        break;
+      }
+
+      case 'babies_cribs': {
+        const drawCrib = (cxPos, label, isWhite) => {
+          ctx.save();
+          ctx.translate(cxPos, cy + 36 * s);
+
+          // Mobile string + crescent moon & tiny star
+          const sway = Math.sin(localT * 2.4 + (isWhite ? 0 : 1.5)) * 8 * s;
+          ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+          ctx.lineWidth = 2 * s;
+          ctx.beginPath();
+          ctx.moveTo(0, -140 * s); ctx.lineTo(0, -96 * s);
+          ctx.moveTo(-36 * s, -96 * s); ctx.lineTo(36 * s, -96 * s);
+          ctx.moveTo(-36 * s, -96 * s); ctx.lineTo(-36 * s + sway * 0.4, -74 * s);
+          ctx.moveTo(36 * s, -96 * s);  ctx.lineTo(36 * s + sway * 0.4, -74 * s);
+          ctx.stroke();
+
+          ctx.fillStyle = '#E8E8F2';
+          ctx.beginPath();
+          ctx.arc(-36 * s + sway * 0.4, -68 * s, 6 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = AMBER;
+          ctx.beginPath();
+          ctx.arc(36 * s + sway * 0.4, -68 * s, 6 * s, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crying baby head peeking over crib bars
+          drawPawnFigure({
+            x: 0, y: 12 * s, scale: 0.78 * s,
+            color: isWhite ? WHITE : GRAY_FIG,
+            glow: isWhite, expression: 'crying', cryingTears: true, legs: false, t: localT,
+          });
+
+          // Crib rails
+          ctx.strokeStyle = '#9A9AA8';
+          ctx.lineWidth = 3 * s;
+          ctx.strokeRect(-72 * s, -8 * s, 144 * s, 72 * s);
+          for (let bx = -54; bx <= 54; bx += 18) {
+            ctx.beginPath();
+            ctx.moveTo(bx * s, -8 * s); ctx.lineTo(bx * s, 64 * s);
+            ctx.stroke();
+          }
+
+          // Label badge below
+          drawHudBox(-42 * s, 76 * s, 84 * s, 32 * s, '');
+          ctx.font = `700 ${Math.round(18 * s)}px "Roboto Condensed", sans-serif`;
+          ctx.fillStyle = WHITE;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, 0, 92 * s);
+
+          // WAAH! bubble
+          const pop = easeOutBack((localT - 0.4) / 0.5);
+          drawSpeechBubble(isWhite ? -54 * s : 54 * s, -68 * s, 'WAAH!', {
+            spiky: true, scale: 0.82 * s * pop, alpha: pop,
+          });
+          ctx.restore();
+        };
+
+        drawCrib(cx - 215 * s, 'BOY', true);
+        drawCrib(cx + 215 * s, 'GIRL', false);
+
+        // Equals sign in center
+        ctx.save();
+        ctx.font = `700 ${Math.round(68 * s)}px "Bebas Neue", sans-serif`;
+        ctx.fillStyle = AMBER;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = AMBER_GLOW;
+        ctx.shadowBlur = 16;
+        ctx.fillText('=', cx, cy + 48 * s);
+        ctx.restore();
+        break;
+      }
+
+      case 'playground_conditioning': {
+        // Minimalist slide silhouette in background left
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 4 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        // Ladder + platform + slide ramp
+        ctx.moveTo(cx - 390 * s, cy + 120 * s); ctx.lineTo(cx - 355 * s, cy - 35 * s);
+        ctx.lineTo(cx - 300 * s, cy - 35 * s);
+        ctx.quadraticCurveTo(cx - 235 * s, cy + 40 * s, cx - 170 * s, cy + 120 * s);
+        ctx.moveTo(cx - 300 * s, cy - 35 * s); ctx.lineTo(cx - 300 * s, cy + 120 * s);
+        ctx.stroke();
+        ctx.restore();
+
+        // Little glowing boy seated on ground holding scraped knee
+        const boyX = cx - 80 * s;
+        const boyY = cy + 68 * s;
+        drawPawnFigure({
+          x: boyX, y: boyY, scale: 0.85 * s,
+          color: WHITE, glow: true, expression: 'crying', cryingTears: true, legs: false, t: localT,
+        });
+        // Bent scraped leg + pulsing amber glow on knee
+        ctx.save();
+        ctx.strokeStyle = WHITE;
+        ctx.lineWidth = 10 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(boyX + 8 * s, boyY + 26 * s);
+        ctx.lineTo(boyX + 44 * s, boyY + 14 * s);
+        ctx.lineTo(boyX + 64 * s, boyY + 52 * s);
+        ctx.stroke();
+
+        const kp = 0.7 + 0.3 * Math.sin(localT * 6.5);
+        ctx.fillStyle = AMBER;
+        ctx.shadowColor = AMBER;
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(boyX + 44 * s, boyY + 14 * s, 9 * s * kp, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // First half: faint dashed comforting figure fading out
+        if (localT < 3.0) {
+          const fadeA = clamp(1 - (localT - 1.6) / 1.1, 0.15, 0.75);
+          drawPawnFigure({
+            x: cx + 110 * s, y: cy + 28 * s, scale: 1.18 * s,
+            color: '#9A9AA8', glow: false, dashed: true, alpha: fadeA, t: localT,
+          });
+        } else {
+          // Second half: Stern tall adult pointing + spiky "BE A MAN." bubble
+          const subT = localT - 3.0;
+          const enter = easeOutCubic(subT / 0.55);
+          const ax = lerp(cx + 210 * s, cx + 145 * s, enter);
+          drawPawnFigure({
+            x: ax, y: cy + 16 * s, scale: 1.32 * s,
+            color: GRAY_FIG, glow: false, expression: 'stern', alpha: enter, t: localT,
+          });
+          // Pointing arm toward boy
+          ctx.save();
+          ctx.globalAlpha = enter;
+          ctx.strokeStyle = GRAY_FIG;
+          ctx.lineWidth = 10 * s;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ax - 24 * s, cy + 4 * s);
+          ctx.lineTo(ax - 92 * s, cy + 36 * s);
+          ctx.stroke();
+          ctx.restore();
+
+          const bub = easeOutBack((subT - 0.35) / 0.45);
+          drawSpeechBubble(ax - 12 * s, cy - 118 * s, 'BE A MAN.', {
+            spiky: true, scale: 1.1 * s * bub, alpha: bub,
+          });
+        }
+        break;
+      }
+
+      case 'polaroids_diagram': {
+        const splitT = 3.2;
+        if (localT < splitT) {
+          // Part A: Boy below 3 floating Polaroid-style conditioning cards
+          drawPawnFigure({
+            x: cx, y: cy + 88 * s, scale: 0.9 * s,
+            color: WHITE, glow: true, expression: 'sad', legs: false, t: localT,
+          });
+          const cards = [
+            { dx: -255, dy: -42, rot: -0.10, text: 'TOUGHEN UP.', delay: 0.1 },
+            { dx: 0,    dy: -68, rot: 0.02,  text: "DON'T BE A BABY.", delay: 0.7 },
+            { dx: 255,  dy: -40, rot: 0.09,  text: "BOYS DON'T CRY.", delay: 1.3 },
+          ];
+          for (const c of cards) {
+            const p = easeOutBack((localT - c.delay) / 0.5);
+            if (p <= 0.01) continue;
+            ctx.save();
+            ctx.translate(cx + c.dx * s, cy + c.dy * s);
+            ctx.rotate(c.rot);
+            ctx.scale(p, p);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.shadowColor = 'rgba(255,255,255,0.28)';
+            ctx.shadowBlur = 16;
+            ctx.beginPath();
+            ctx.roundRect(-105 * s, -48 * s, 210 * s, 86 * s, 6);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#121218';
+            ctx.font = `800 ${Math.round(21 * s)}px "Roboto Condensed", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(c.text, 0, -4 * s);
+            ctx.restore();
+          }
+        } else {
+          // Part B: WHAT DO TEARS MEAN? Node-link diagram
+          const subT = localT - splitT;
+          const bw = 740 * s, bh = 250 * s;
+          const bx = cx - bw / 2, by = cy - bh / 2 + 12 * s;
+          drawHudBox(bx, by, bw, bh, 'WHAT DO TEARS MEAN?');
+
+          const nTears = { x: bx + 135 * s, y: by + 138 * s };
+          const nPain  = { x: bx + 555 * s, y: by + 84 * s };
+          const nWeak  = { x: bx + 555 * s, y: by + 188 * s };
+
+          // Dotted faded NATURAL link to PAIN
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+          ctx.lineWidth = 2.5 * s;
+          ctx.setLineDash([7 * s, 7 * s]);
+          ctx.beginPath();
+          ctx.moveTo(nTears.x + 56 * s, nTears.y - 8 * s);
+          ctx.lineTo(nPain.x - 68 * s, nPain.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = `600 ${Math.round(14 * s)}px "Roboto", sans-serif`;
+          ctx.fillStyle = 'rgba(255,255,255,0.38)';
+          ctx.textAlign = 'center';
+          ctx.fillText('NATURAL', (nTears.x + nPain.x) / 2, (nTears.y + nPain.y) / 2 - 14 * s);
+
+          // Bold glowing solid AMBER link to WEAKNESS
+          const lineP = easeOutCubic((subT - 0.35) / 0.85);
+          ctx.strokeStyle = AMBER;
+          ctx.lineWidth = 4 * s;
+          ctx.shadowColor = AMBER_GLOW;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.moveTo(nTears.x + 56 * s, nTears.y + 8 * s);
+          ctx.lineTo(lerp(nTears.x + 56 * s, nWeak.x - 74 * s, lineP), lerp(nTears.y + 8 * s, nWeak.y, lineP));
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          // Node pills
+          const drawNode = (pt, text, col, dimmed = false) => {
+            ctx.fillStyle = dimmed ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.12)';
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2.2 * s;
+            ctx.beginPath();
+            ctx.roundRect(pt.x - 66 * s, pt.y - 24 * s, 132 * s, 48 * s, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = col;
+            ctx.font = `700 ${Math.round(20 * s)}px "Roboto Condensed", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, pt.x, pt.y + 1);
+          };
+          drawNode(nTears, 'TEARS', WHITE);
+          drawNode(nPain, 'PAIN', 'rgba(255,255,255,0.38)', true);
+          drawNode(nWeak, 'WEAKNESS', AMBER);
+
+          // Low-battery icon beside WEAKNESS
+          ctx.strokeStyle = AMBER;
+          ctx.lineWidth = 2 * s;
+          ctx.strokeRect(nWeak.x + 80 * s, nWeak.y - 11 * s, 32 * s, 22 * s);
+          ctx.fillStyle = AMBER;
+          ctx.fillRect(nWeak.x + 112 * s, nWeak.y - 5 * s, 5 * s, 10 * s);
+          ctx.fillRect(nWeak.x + 84 * s, nWeak.y - 7 * s, 7 * s, 14 * s);
+          ctx.restore();
+        }
+        break;
+      }
+
+      case 'swallow_mask': {
+        const splitT = 3.3;
+        if (localT < splitT) {
+          // Left: Phone notification "IT'S OVER." + swallowing amber orbs into X-ray ribcage
+          const fx = cx + 80 * s, fy = cy + 32 * s;
+          drawPawnFigure({
+            x: fx, y: fy, scale: 1.48 * s,
+            color: WHITE, glow: true, expression: 'sad', legs: false, t: localT,
+          });
+          // Ribcage dark cavity + stacking amber orbs
+          ctx.save();
+          ctx.fillStyle = 'rgba(10,10,16,0.92)';
+          ctx.beginPath();
+          ctx.ellipse(fx, fy + 10 * s, 36 * s, 46 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Subtle white rib lines
+          ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+          ctx.lineWidth = 2 * s;
+          for (const ry of [-16, -2, 12, 26]) {
+            ctx.beginPath();
+            ctx.arc(fx, fy + ry * s, 26 * s, 0.25 * Math.PI, 0.75 * Math.PI);
+            ctx.stroke();
+          }
+          // Falling swallowed orb from mouth to chest
+          const dropP = (localT * 0.9) % 1;
+          ctx.fillStyle = AMBER;
+          ctx.shadowColor = AMBER;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(fx, lerp(fy - 75 * s, fy + 12 * s, dropP), 8 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          drawAmberOrbs(fx, fy + 18 * s, 0.95 * s, localT, false);
+
+          // Glowing smartphone card on left reading "IT'S OVER."
+          const px = cx - 205 * s, py = cy + 6 * s;
+          drawHudBox(px - 75 * s, py - 95 * s, 150 * s, 195 * s, 'MESSAGE');
+          drawSpeechBubble(px, py + 8 * s, "IT'S OVER.", { scale: 0.92 * s, tailDir: 'none' });
+        } else {
+          // Right: Smiling thumbs-up "YEAH, ALL GOOD!" while chest still glows amber inside!
+          const subT = localT - splitT;
+          const fx = cx - 20 * s, fy = cy + 36 * s;
+          drawPawnFigure({
+            x: fx, y: fy, scale: 1.48 * s,
+            color: WHITE, glow: true, expression: 'smile', legs: false, t: localT,
+          });
+          // Subtle amber glow bleeding through chest
+          drawAmberOrbs(fx, fy + 12 * s, 0.82 * s, localT, false);
+
+          // Thumbs-up arm
+          ctx.save();
+          ctx.strokeStyle = WHITE;
+          ctx.lineWidth = 11 * s;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(fx + 38 * s, fy + 6 * s);
+          ctx.lineTo(fx + 96 * s, fy - 4 * s);
+          ctx.lineTo(fx + 96 * s, fy - 28 * s);
+          ctx.stroke();
+          ctx.restore();
+
+          const pop = easeOutBack(subT / 0.45);
+          drawSpeechBubble(fx + 145 * s, fy - 110 * s, 'YEAH, ALL GOOD!', {
+            scale: 1.05 * s * pop, tailDir: 'down-left', alpha: pop,
+          });
+        }
+        break;
+      }
+
+      case 'cafe_anger': {
+        // Subtle camera impact shake when he slams table around localT = 1.6s
+        const slamT = localT - 1.5;
+        const shakeX = (slamT > 0 && slamT < 0.35) ? Math.sin(slamT * 85) * 9 * (1 - slamT / 0.35) : 0;
+        const shakeY = (slamT > 0 && slamT < 0.35) ? Math.cos(slamT * 75) * 7 * (1 - slamT / 0.35) : 0;
+
+        ctx.save();
+        ctx.translate(shakeX, shakeY);
+
+        // Café table & two mugs
+        const ty = cy + 62 * s;
+        ctx.strokeStyle = '#7C7C88';
+        ctx.lineWidth = 5 * s;
+        ctx.beginPath();
+        ctx.moveTo(cx - 210 * s, ty); ctx.lineTo(cx + 120 * s, ty);
+        ctx.moveTo(cx - 45 * s, ty);  ctx.lineTo(cx - 45 * s, ty + 78 * s);
+        ctx.moveTo(cx - 95 * s, ty + 78 * s); ctx.lineTo(cx + 5 * s, ty + 78 * s);
+        ctx.stroke();
+
+        // Friend on left
+        drawPawnFigure({
+          x: cx - 195 * s, y: cy + 32 * s, scale: 1.05 * s,
+          color: GRAY_FIG, glow: false, expression: 'neutral', t: localT,
+        });
+        drawSpeechBubble(cx - 215 * s, cy - 92 * s, 'YOU SURE? YOU SEEM—', {
+          scale: 0.85 * s, tailDir: 'down-right', alpha: easeOutCubic(localT / 0.45),
+        });
+
+        // Protagonist on right slamming table
+        const isAngry = localT >= 1.5;
+        drawPawnFigure({
+          x: cx + 95 * s, y: cy + 32 * s, scale: 1.08 * s,
+          color: WHITE, glow: true, expression: isAngry ? 'angry' : 'sad', t: localT,
+        });
+
+        if (isAngry) {
+          const pop = easeOutBack((localT - 1.5) / 0.4);
+          drawSpeechBubble(cx + 95 * s, cy - 96 * s, "I SAID I'M FINE!", {
+            spiky: true, scale: 1.05 * s * pop, alpha: pop,
+          });
+          // Slam shock lines on table
+          ctx.strokeStyle = AMBER;
+          ctx.lineWidth = 3 * s;
+          ctx.beginPath();
+          ctx.moveTo(cx + 15 * s, ty - 8 * s); ctx.lineTo(cx - 5 * s, ty - 28 * s);
+          ctx.moveTo(cx + 35 * s, ty - 10 * s); ctx.lineTo(cx + 30 * s, ty - 34 * s);
+          ctx.moveTo(cx + 55 * s, ty - 8 * s); ctx.lineTo(cx + 72 * s, ty - 26 * s);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Inset spotlight circle showing glowing amber curled figure ("WHAT THEY REALLY WANT")
+        if (localT >= 2.7) {
+          const a = easeOutCubic((localT - 2.7) / 0.55);
+          const ix = cx + 335 * s, iy = cy - 18 * s, ir = 92 * s;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.fillStyle = 'rgba(12,12,18,0.94)';
+          ctx.strokeStyle = AMBER;
+          ctx.lineWidth = 2.8 * s;
+          ctx.shadowColor = AMBER_GLOW;
+          ctx.shadowBlur = 20;
+          ctx.beginPath();
+          ctx.arc(ix, iy, ir, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          // Curled crying amber silhouette inside inset
+          drawPawnFigure({
+            x: ix, y: iy + 18 * s, scale: 0.72 * s,
+            color: AMBER, glow: true, expression: 'crying', cryingTears: true, legs: false, t: localT,
+          });
+          ctx.font = `700 ${Math.round(13 * s)}px "Roboto Condensed", sans-serif`;
+          ctx.fillStyle = AMBER;
+          ctx.textAlign = 'center';
+          ctx.fillText('WHAT HE REALLY FEELS', ix, iy + ir + 22 * s);
+          ctx.restore();
+        }
+        break;
+      }
+
+      case 'bench_to_alone': {
+        const splitT = 3.0;
+        if (localT < splitT) {
+          // Park bench laughing with friends + 6 PM clock badge
+          const by = cy + 66 * s;
+          ctx.strokeStyle = '#6E6E7A';
+          ctx.lineWidth = 5 * s;
+          ctx.strokeRect(cx - 260 * s, by - 48 * s, 520 * s, 32 * s);
+          ctx.beginPath();
+          ctx.moveTo(cx - 270 * s, by); ctx.lineTo(cx + 270 * s, by);
+          ctx.moveTo(cx - 235 * s, by); ctx.lineTo(cx - 235 * s, by + 56 * s);
+          ctx.moveTo(cx + 235 * s, by); ctx.lineTo(cx + 235 * s, by + 56 * s);
+          ctx.stroke();
+
+          drawPawnFigure({ x: cx - 155 * s, y: cy + 32 * s, scale: 0.96 * s, color: GRAY_FIG, glow: false, expression: 'laugh', t: localT });
+          drawPawnFigure({ x: cx, y: cy + 30 * s, scale: 1.02 * s, color: WHITE, glow: true, expression: 'laugh', t: localT });
+          drawPawnFigure({ x: cx + 155 * s, y: cy + 32 * s, scale: 0.96 * s, color: GRAY_FIG, glow: false, hairBun: true, expression: 'laugh', t: localT });
+
+          drawSpeechBubble(cx - 165 * s, cy - 82 * s, 'HA HA HA!', { scale: 0.82 * s, tailDir: 'down-right' });
+          drawSpeechBubble(cx + 150 * s, cy - 82 * s, 'HA HA!', { scale: 0.82 * s, tailDir: 'down-left' });
+
+          drawHudBox(cx + 285 * s, cy - 92 * s, 102 * s, 42 * s, '');
+          ctx.font = `700 ${Math.round(24 * s)}px "Bebas Neue", sans-serif`;
+          ctx.fillStyle = WHITE;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('6:00 PM', cx + 336 * s, cy - 70 * s);
+        } else {
+          // Dark bedroom at night, moonlight window, collapsing sobbing alone
+          const subT = localT - splitT;
+          // Tall moonlit window on right
+          const wx = cx + 200 * s, wy = cy - 96 * s, ww = 128 * s, wh = 165 * s;
+          ctx.save();
+          // Moonlight diagonal beam onto floor
+          const beam = ctx.createLinearGradient(wx, wy, cx - 90 * s, cy + 125 * s);
+          beam.addColorStop(0, 'rgba(210, 220, 255, 0.14)');
+          beam.addColorStop(1, 'rgba(210, 220, 255, 0)');
+          ctx.fillStyle = beam;
+          ctx.beginPath();
+          ctx.moveTo(wx, wy); ctx.lineTo(wx + ww, wy + wh);
+          ctx.lineTo(cx - 60 * s, cy + 125 * s); ctx.lineTo(cx - 220 * s, cy + 125 * s);
+          ctx.closePath();
+          ctx.fill();
+
+          // Window frame + crescent moon
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+          ctx.lineWidth = 3 * s;
+          ctx.strokeRect(wx, wy, ww, wh);
+          ctx.beginPath();
+          ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh);
+          ctx.moveTo(wx, wy + wh / 2); ctx.lineTo(wx + ww, wy + wh / 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#F2F4FF';
+          ctx.shadowColor = 'rgba(255,255,255,0.6)';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(wx + 92 * s, wy + 38 * s, 14 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#0B0B10';
+          ctx.beginPath();
+          ctx.arc(wx + 98 * s, wy + 34 * s, 12 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Protagonist curled sobbing alone on floor with glowing amber aura
+          const px = cx - 80 * s, py = cy + 68 * s;
+          const aura = ctx.createRadialGradient(px, py - 10 * s, 8, px, py - 10 * s, 130 * s);
+          aura.addColorStop(0, 'rgba(245,166,35,0.22)');
+          aura.addColorStop(1, 'rgba(245,166,35,0)');
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(px, py - 10 * s, 130 * s, 0, Math.PI * 2);
+          ctx.fill();
+
+          drawPawnFigure({
+            x: px, y: py, scale: 1.05 * s,
+            color: WHITE, glow: true, expression: 'crying', cryingTears: true, legs: false, tilt: 0.12, t: localT,
+          });
+        }
+        break;
+      }
+
+      case 'cinema_outro': {
+        // Exact visual callback to final_step_42.png!
+        const seatY = cy + 48 * s;
+        drawPawnFigure({ x: cx - 220 * s, y: cy - 30 * s, scale: 0.72 * s, color: '#383842', glow: false, hairBun: true, expression: 'crying', cryingTears: true, alpha: 0.50, t: localT });
+
+        for (const dx of [-285, -95, 95, 285]) {
+          drawCinemaSeat(cx + dx * s, seatY, 1.15 * s, dx === 95);
+        }
+
+        // Gray crying woman
+        drawPawnFigure({
+          x: cx - 95 * s, y: cy + 36 * s, scale: 1.05 * s,
+          color: GRAY_FIG, glow: false, hairBun: true, expression: 'crying', cryingTears: true, t: localT,
+        });
+        ctx.fillStyle = '#2A2A32';
+        ctx.strokeStyle = '#B8B8C4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(cx - 118 * s, cy + 32 * s, 40 * s, 26 * s, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Comforting white arm reaching across to her shoulder
+        ctx.save();
+        ctx.strokeStyle = WHITE;
+        ctx.lineWidth = 9 * s;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = 'rgba(255,255,255,0.4)';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(cx + 68 * s, cy + 16 * s);
+        ctx.lineTo(cx - 56 * s, cy + 12 * s);
+        ctx.stroke();
+        ctx.restore();
+
+        // Smiling glowing white man holding popcorn
+        drawPawnFigure({
+          x: cx + 95 * s, y: cy + 36 * s, scale: 1.08 * s,
+          color: WHITE, glow: true, expression: 'smile', t: localT,
+        });
+        drawPopcornBucket(cx + 114 * s, cy + 44 * s, 1.1 * s);
+
+        // Second half: glowing amber emotion orbs gently reveal inside his chest
+        if (localT > 2.8) {
+          const a = easeOutCubic((localT - 2.8) / 1.0);
+          ctx.save();
+          ctx.globalAlpha = a;
+          drawAmberOrbs(cx + 92 * s, cy + 34 * s, 0.72 * s, localT, false);
+          ctx.restore();
+        }
+
+        // Floating HUD box: PRETENDING ★☆☆☆☆ (exact match to final_step_42.png!)
+        const boxA = easeOutCubic((localT - 0.3) / 0.55);
+        const bx = cx + 155 * s, by = cy - 78 * s, bw = 248 * s, bh = 74 * s;
+        drawHudBox(bx, by, bw, bh, 'PRETENDING', boxA);
+
+        ctx.save();
+        ctx.globalAlpha = boxA;
+        for (let i = 0; i < 5; i++) {
+          const sx = bx + 28 * s + i * 34 * s;
+          const sy = by + 48 * s;
+          const filled = i === 0;
+          ctx.fillStyle = filled ? WHITE : '#4A4A54';
+          if (filled) {
+            ctx.shadowColor = 'rgba(255,255,255,0.65)';
+            ctx.shadowBlur = 10;
+          } else {
+            ctx.shadowBlur = 0;
+          }
+          // 5-point star
+          ctx.beginPath();
+          for (let p = 0; p < 10; p++) {
+            const ang = (p * Math.PI) / 5 - Math.PI / 2;
+            const r = p % 2 === 0 ? 13 * s : 5.5 * s;
+            const px = sx + Math.cos(ang) * r;
+            const py = sy + Math.sin(ang) * r;
+            if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+        break;
+      }
+    }
+  }
+
+  // --- Kinetic Top-Center Condensed Captions (Exact Style from Dg1DI9AvAYK) ---
+
+  function drawKineticCaptions(scene, localT, stage) {
+    const cues = scene.cues || (scene.headline ? [{ start: 0, text: scene.headline }] : []);
+    if (!cues.length) return;
+
+    // Pick active cue
+    let active = cues[0];
+    for (const c of cues) {
+      if (localT >= (c.start || 0)) active = c;
+    }
+    const cueLocalT = localT - (active.start || 0);
+    const enter = easeOutCubic(cueLocalT / 0.28);
+
+    const { x, y, w, h } = stage;
+    const cx = x + w * 0.5;
+    const s = w / 1080;
+    const fontSize = Math.round(58 * s);
+    const topY = y + h * 0.145 + (1 - enter) * 10 * s;
+
+    const lines = String(active.text || '').split('\n');
+    const lineH = fontSize * 1.06;
+    const startY = topY - ((lines.length - 1) * lineH) / 2;
+
+    ctx.save();
+    ctx.globalAlpha = enter;
+    ctx.font = `700 ${fontSize}px "Bebas Neue", "Roboto Condensed", "Noto Sans", "Noto Sans CJK SC", "DejaVu Sans", sans-serif`;
+    ctx.textBaseline = 'middle';
+
+    lines.forEach((rawLine, li) => {
+      const ly = startY + li * lineH;
+      // Parse *amber* spans vs white spans
+      const spans = [];
+      const re = /(\*[^*]+\*|[^*]+)/g;
+      let m;
+      while ((m = re.exec(rawLine.toUpperCase())) !== null) {
+        const seg = m[0];
+        const isAmber = seg.startsWith('*') && seg.endsWith('*');
+        const txt = isAmber ? seg.slice(1, -1) : seg;
+        if (txt) spans.push({ txt, amber: isAmber });
+      }
+      const totalW = spans.reduce((acc, sp) => acc + ctx.measureText(sp.txt).width, 0);
+      let curX = cx - totalW / 2;
+      ctx.textAlign = 'left';
+      for (const sp of spans) {
+        ctx.fillStyle = sp.amber ? AMBER : '#F4F4FA';
+        ctx.shadowColor = sp.amber ? AMBER_GLOW : 'rgba(255,255,255,0.34)';
+        ctx.shadowBlur = 14;
+        ctx.fillText(sp.txt, curX, ly);
+        curX += ctx.measureText(sp.txt).width;
+      }
+    });
+    ctx.restore();
+  }
+
+  window.renderAt = function(t) {
+    if (!STORYBOARD || !STORYBOARD.scenes || !STORYBOARD.scenes.length) return;
+
+    let stage;
+    if (ASPECT === '16:9-in-9:16' || ASPECT === '9:16' || ASPECT === '4:5' || ASPECT === '1:1') {
+      const sw = WIDTH;
+      const sh = Math.min(HEIGHT, Math.round((WIDTH * 9) / 16));
+      stage = { x: 0, y: Math.round((HEIGHT - sh) / 2), w: sw, h: sh };
+    } else {
+      stage = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
+    }
+
+    const total = STORYBOARD._totalDuration;
+    const clampedT = clamp(t, 0, total - 0.0001);
+    const scenes = STORYBOARD.scenes;
+    let idx = scenes.findIndex(s => clampedT >= s._start && clampedT < s._end);
+    if (idx < 0) idx = scenes.length - 1;
+
+    const current = scenes[idx];
+    const localT = clampedT - current._start;
+    const fadeDur = 0.35;
+
+    drawStageBackground(stage, clampedT, !!current.dark_mood);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(stage.x, stage.y, stage.w, stage.h);
+    ctx.clip();
+
+    if (idx > 0 && localT < fadeDur) {
+      const prev = scenes[idx - 1];
+      const prevLocalT = clampedT - prev._start;
+      const alphaOut = 1 - easeInOutCubic(localT / fadeDur);
+      const alphaIn = easeInOutCubic(localT / fadeDur);
+
+      ctx.save();
+      ctx.globalAlpha = alphaOut;
+      renderScene(prev, prevLocalT, stage);
+      drawKineticCaptions(prev, prevLocalT, stage);
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = alphaIn;
+      renderScene(current, localT, stage);
+      drawKineticCaptions(current, localT, stage);
+      ctx.restore();
+    } else {
+      let gFade = 1.0;
+      if (idx === 0 && localT < 0.45) gFade = easeOutCubic(localT / 0.45);
+      else if (idx === scenes.length - 1 && (current._end - clampedT) < 0.7) gFade = easeOutCubic((current._end - clampedT) / 0.7);
+      ctx.save();
+      ctx.globalAlpha = gFade;
+      renderScene(current, localT, stage);
+      drawKineticCaptions(current, localT, stage);
+      ctx.restore();
+    }
+
+    // Subtle handle whisper in bottom-center of widescreen stage
+    if (STORYBOARD.handle) {
+      const s = stage.w / 1080;
+      ctx.font = `500 ${Math.round(17 * s)}px "Roboto", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(200, 200, 214, 0.38)';
+      ctx.fillText(STORYBOARD.handle, stage.x + stage.w * 0.5, stage.y + stage.h - 18 * s);
+    }
+
+    ctx.restore();
+  };
+})();
+</script>
+</body>
+</html>
