@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CLI Video Generator for @yourmindexplaineddaily Style Reels.
+CLI Video Generator for Dark-Mode Minimalist Psychology Explainer Reels & Shorts.
 
 Renders a storyboard JSON deterministically frame-by-frame via parallel
 Playwright headless Chromium workers + renderer.html (fast single-trip
@@ -410,7 +410,7 @@ def prompt_interactive_options(default_lang: str = "en", default_aspect: str = "
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate a @yourmindexplaineddaily style psychology Reel.")
+    parser = argparse.ArgumentParser(description="Generate a dark-mode minimalist psychology explainer video.")
     parser.add_argument("--storyboard", help="Path to storyboard JSON file")
     parser.add_argument("--output", help="Output MP4 file path")
     parser.add_argument("--aspect", choices=list(ASPECT_DIMS.keys()), default=None, help="Output aspect ratio (9:16, 16:9-in-9:16, 16:9, 4:5, 1:1)")

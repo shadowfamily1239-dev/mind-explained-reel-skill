@@ -182,8 +182,8 @@
   }
 
   /**
-   * Draw a minimalist geometric seated figure matching @yourmindexplaineddaily's
-   * exact character style (round head, dot eyes, subtle mouth, capsule torso,
+   * Draw a minimalist geometric seated figure with a clean silhouette
+   * (round head, dot eyes, subtle mouth, capsule torso, bent limbs, flat chair).
    * clean bent limbs, flat line-art chair).
    */
   function drawSeatedFigure(opts) {
@@ -525,8 +525,8 @@
   }
 
   /**
-   * Draw signature glowing white side-profile head silhouette with internal
-   * neural-network graph (matching @yourmindexplaineddaily's avatar & brain visuals).
+   * Draw a glowing white side-profile head silhouette with an internal
+   * animated neural-network graph.
    */
   function drawNeuralHead(cx, cy, radius, t, mode = 'active_firing', motionRipples = false) {
     ctx.save();
@@ -1045,21 +1045,23 @@
         ctx.fillStyle = '#B8B8C6';
         ctx.fillText(props.cta_line || 'Follow to understand how people think.', cx, vy + 195 * unitScale);
 
-        // Handle pill
-        const handleText = props.handle || '@yourmindexplaineddaily';
-        ctx.font = `600 ${Math.round(30 * unitScale)}px "Roboto", "Liberation Sans", sans-serif`;
-        const tw = ctx.measureText(handleText).width + 58 * unitScale;
-        const pillY = vy + 266 * unitScale;
-        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-        ctx.fillStyle = 'rgba(255,255,255,0.08)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(cx - tw / 2, pillY - 26 * unitScale, tw, 52 * unitScale, 26 * unitScale);
-        ctx.fill();
-        ctx.stroke();
+        // Optional handle pill (only rendered if explicitly provided)
+        if (props.handle) {
+          const handleText = props.handle;
+          ctx.font = `600 ${Math.round(30 * unitScale)}px "Roboto", "Liberation Sans", sans-serif`;
+          const tw = ctx.measureText(handleText).width + 58 * unitScale;
+          const pillY = vy + 266 * unitScale;
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(cx - tw / 2, pillY - 26 * unitScale, tw, 52 * unitScale, 26 * unitScale);
+          ctx.fill();
+          ctx.stroke();
 
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillText(handleText, cx, pillY + 1);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(handleText, cx, pillY + 1);
+        }
         ctx.restore();
         break;
       }
@@ -1193,20 +1195,6 @@
     ctx.fillRect(x + 48, y + 18, w - 96, 3);
     ctx.fillStyle = 'rgba(255,255,255,0.65)';
     ctx.fillRect(x + 48, y + 18, (w - 96) * prog, 3);
-
-    // Subtle handle watermark (hidden on outro card where handle is prominent)
-    const activeScene = STORYBOARD.scenes.find(s => t >= s._start && t < s._end) || STORYBOARD.scenes[STORYBOARD.scenes.length - 1];
-    if (STORYBOARD.handle && activeScene && activeScene.scene_type !== 'outro_cta') {
-      const isLandscape = w > h;
-      const wmY = isLandscape ? (y + h - 24) : (y + h * 0.795);
-      ctx.save();
-      ctx.font = `500 ${isLandscape ? 20 : 25}px "Roboto", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(200, 200, 214, 0.42)';
-      ctx.fillText(STORYBOARD.handle, x + w * 0.5, wmY);
-      ctx.restore();
-    }
   }
 
   // --- Main Deterministic Frame Renderer ---

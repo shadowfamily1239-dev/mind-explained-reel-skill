@@ -73,7 +73,7 @@
     STORYBOARD._totalDuration = cursor;
   };
 
-  // --- Shared Primitives matching @yourmindexplaineddaily/reel/Dg1DI9AvAYK ---
+  // --- Shared Dark-Cinema Vector Primitives ---
 
   function drawStageBackground(stage, t, darkMood = false) {
     ctx.fillStyle = '#000000';
@@ -1422,15 +1422,6 @@
       renderScene(current, localT, stage);
       drawKineticCaptions(current, localT, stage);
       ctx.restore();
-    }
-
-    // Subtle handle whisper in bottom-center of widescreen stage
-    if (STORYBOARD.handle) {
-      const s = stage.w / 1080;
-      ctx.font = `500 ${Math.round(17 * s)}px "Roboto", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(200, 200, 214, 0.38)';
-      ctx.fillText(STORYBOARD.handle, stage.x + stage.w * 0.5, stage.y + stage.h - 18 * s);
     }
 
     ctx.restore();

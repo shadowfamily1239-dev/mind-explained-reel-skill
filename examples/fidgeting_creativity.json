@@ -1,9 +1,8 @@
 {
   "title": "Why You Constantly Bounce Your Leg",
-  "handle": "@yourmindexplaineddaily",
   "bpm": 96,
   "voice": "en-US-AvaNeural",
-  "caption_post": "Why do you constantly bounce your leg, tap your fingers, or spin a pen without even realizing it?\n\nWhat looks like restlessness is often your brain's quiet strategy to stay sharp. Cognitive research shows that natural micro-movements can boost creative problem-solving without hurting your attention or memory.\n\nSometimes forcing your body to stay still is the exact thing holding your mind back.\n\nFollow @yourmindexplaineddaily for more insights into how people think.\n\n#fidgeting #cognitivepsychology #creativethinking #brainbehavior #psychologyfacts",
+  "caption_post": "Why do you constantly bounce your leg, tap your fingers, or spin a pen without even realizing it?\n\nWhat looks like restlessness is often your brain's quiet strategy to stay sharp. Cognitive research shows that natural micro-movements can boost creative problem-solving without hurting your attention or memory.\n\nSometimes forcing your body to stay still is the exact thing holding your mind back.\n\nFollow for more insights into how people think.\n\n#fidgeting #cognitivepsychology #creativethinking #brainbehavior #psychologyfacts",
   "scenes": [
     {
       "duration": 4.2,
@@ -129,12 +128,11 @@
     {
       "duration": 4.8,
       "scene_type": "outro_cta",
-      "narration": "Follow Your Mind Explained Daily for more insights into how people think.",
+      "narration": "Follow for more insights into how people think.",
       "spotlight": 1.1,
       "props": {
-        "brand_title": "YOUR MIND, EXPLAINED DAILY",
-        "cta_line": "Follow to understand how people think.",
-        "handle": "@yourmindexplaineddaily"
+        "brand_title": "MIND EXPLAINED",
+        "cta_line": "Follow to understand how people think."
       }
     }
   ]

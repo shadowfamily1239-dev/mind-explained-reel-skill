@@ -1,6 +1,6 @@
-# `@yourmindexplaineddaily` Visual & Production Style Guide
+# Dark-Mode Minimalist Psychology Explainer Style Guide
 
-This guide codifies the exact visual language, pacing, narrative structure, and audio strategy observed on `@yourmindexplaineddaily` (*Your Mind Explained Daily*) so every generated video feels cohesive, authentic, and instantly recognizable.
+This guide codifies the visual language, color palette, safe zones, pacing, narrative structure, and audio strategy for faceless dark-mode minimalist psychology explainer videos.
 
 ---
 

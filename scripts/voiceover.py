@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Neural Voiceover Synthesizer & Smooth Sidechain-Ducked Audio Mixer
-for @yourmindexplaineddaily style Reels.
+for dark-mode minimalist psychology explainer videos.
 
 Uses Microsoft Edge Neural TTS (default: en-US-AvaNeural) at native untouched
 prosody (rate=+0%, pitch=+0Hz) with zero time-stretching or harsh silence

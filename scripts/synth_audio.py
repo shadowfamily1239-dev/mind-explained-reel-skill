@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Procedural Dreamy Lo-Fi Bedroom-Indie Music Synthesizer
-Generates a warm, nostalgic, 100% royalty-free instrumental track inspired by
-the mellow indie-pop / bedroom-pop atmosphere used on @yourmindexplaineddaily.
+Procedural Dreamy Lo-Fi Bedroom-Indie & Melancholic Ambient Music Synthesizer.
+Generates warm, nostalgic, 100% royalty-free instrumental backing tracks for
+dark-mode minimalist psychology explainer videos.
 
 Uses Karplus-Strong plucked guitar synthesis, warm detuned electric piano pads,
 soft melodic counter-line with dotted-eighth delay, muted bass, gentle brushed

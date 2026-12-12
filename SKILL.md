@@ -2,22 +2,22 @@
 name: mind-explained-reel
 description: >-
   Generate faceless dark-mode minimalist psychology explainer Reels, Shorts,
-  and widescreen story videos in the style of @yourmindexplaineddaily
-  (monochrome charcoal background, geometric stick-figure animations, warm
-  amber emotional highlights, bold condensed uppercase kinetic text, smooth
-  multi-language neural voiceover with auto-ducked lo-fi indie background
-  music). Prompts the user to choose language and aspect ratio before
-  generating. Use when the user asks to create a "Your Mind Explained" style
-  video, faceless psychology Reel, or dark minimalist explainer video.
+  and widescreen story videos (monochrome charcoal background, geometric
+  stick-figure animations, warm amber emotional highlights, bold condensed
+  uppercase kinetic text, smooth multi-language neural voiceover with
+  auto-ducked lo-fi indie background music). Prompts the user to choose
+  language and aspect ratio before generating. Use when the user asks to
+  create a faceless psychology Reel, dark minimalist explainer video, or
+  animated cognitive-behavior Short.
 ---
 
 # Mind Explained Reel Generator
 
-Create 45–60 second psychology explainer videos matching the
-`@yourmindexplaineddaily` format: high-contrast dark charcoal visuals,
-minimalist geometric character animations, warm amber (`#F5A623`) emotional
-accents, bold condensed uppercase kinetic text, smooth multi-language neural
-voiceover (`edge-tts`), and auto-ducked dreamy lo-fi background music.
+Create 45–60 second faceless psychology explainer videos with high-contrast
+dark charcoal visuals, minimalist geometric character animations, warm amber
+(`#F5A623`) emotional accents, bold condensed uppercase kinetic text, smooth
+multi-language neural voiceover (`edge-tts`), and auto-ducked dreamy lo-fi
+background music.
 
 ## Prerequisites
 
@@ -63,7 +63,7 @@ these two settings if the user has not already specified them:
 
 2. **Aspect Ratio (`--aspect`)**:
    - `9:16` (`1080×1920`) — Full vertical Instagram Reels / TikTok / YouTube Shorts
-   - `16:9-in-9:16` (`1080×1920`) — Widescreen dark-cinema stage centered inside a 9:16 Reel (exact `@yourmindexplaineddaily` cinema format)
+   - `16:9-in-9:16` (`1080×1920`) — Widescreen dark-cinema stage centered inside a 9:16 vertical frame
    - `16:9` (`1920×1080`) — Standard landscape YouTube / Desktop
    - `4:5` (`1080×1350`) — Portrait Instagram Feed
    - `1:1` (`1080×1080`) — Square Instagram Feed / LinkedIn

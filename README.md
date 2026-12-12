@@ -1,6 +1,6 @@
 # `mind-explained-reel` — Antigravity Skill
 
-An installable [Antigravity](https://antigravity.google) skill and standalone CLI engine for generating faceless dark-mode minimalist psychology explainer videos (Instagram Reels, TikTok, YouTube Shorts, and widescreen story videos) inspired by `@yourmindexplaineddaily`.
+An installable [Antigravity](https://antigravity.google) skill and standalone CLI engine for generating faceless dark-mode minimalist psychology explainer videos (Instagram Reels, TikTok, YouTube Shorts, and widescreen story videos).
 
 - **Dark Monochrome + Warm Amber Visual Engine**: High-contrast charcoal spotlight backgrounds, minimalist geometric animated characters, glowing neural-network heads, cinema story scenes, charts, and bold condensed uppercase kinetic captions (`Bebas Neue` + `Roboto` + `Noto Sans`).
 - **Pre-Generation Language & Aspect Ratio Selection**: Prompts you to choose from **20 languages** (with smooth female & male neural voices via `edge-tts`) and **5 aspect ratios** (`9:16`, `16:9-in-9:16`, `16:9`, `4:5`, `1:1`) before generating any video.
