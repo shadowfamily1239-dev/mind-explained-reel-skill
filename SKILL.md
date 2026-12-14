@@ -88,17 +88,28 @@ Refer to [examples/fidgeting_creativity.json](./examples/fidgeting_creativity.js
 and [examples/why_men_cry_less.json](./examples/why_men_cry_less.json) for
 complete reference storyboards.
 
-### 3. Background Music & Voiceover Modes
-- **Default Background Music (`--music default`)**: Automatically uses
-  `assets/default_bgm.mp3` if present (users can drop any licensed `.mp3` into
-  `assets/default_bgm.mp3` to apply it to every video automatically). If no
-  `default_bgm.mp3` is present, it automatically falls back to the built-in
-  100% royalty-free procedural lo-fi synth.
-- **Custom Track Override**: Pass `--audio /path/to/track.mp3` (auto loudness
-  normalized via `loudnorm I=-16`, looped/trimmed, fade-in/out, and smoothly
-  sidechain-ducked under the narrator).
-- **Procedural Royalty-Free Synth**: Pass `--music synth --mood indie` or
-  `--music synth --mood melancholic`.
+### 3. Background Music & Voiceover Modes (Mandatory Default BGM)
+- **Always-Used Default Background Music (`--music default`)**: **ALWAYS** use
+  the user's permanent background track **`Meant To Be (Slowed)_24_111.mp3`**
+  from Google Drive:
+  - Drive URL: `https://drive.google.com/file/d/1hDJCSxBoha6Hae1cOR54HPHd3A1IfWY-/view?usp=drivesdk`
+  - Drive File ID: `1hDJCSxBoha6Hae1cOR54HPHd3A1IfWY-`
+  - Local cache path: `assets/default_bgm.mp3`
+  - Never substitute the procedural synth unless the user explicitly asks for
+    `--music synth`, `--music none`, or a different `--audio` track.
+  - When `--music default` is used, `scripts/generate_reel.py` checks
+    `assets/default_bgm.mp3` and **automatically downloads** file ID
+    `1hDJCSxBoha6Hae1cOR54HPHd3A1IfWY-` via `gdrive readonly download` if the
+    local file is missing on a fresh machine. If `gdrive` is unavailable, ensure
+    `assets/default_bgm.mp3` is downloaded from Drive first before rendering.
+  - The track is automatically loudness-normalized (`loudnorm I=-16`), smoothly
+    faded in/out, looped/trimmed to exact duration, and sidechain-ducked under
+    the narrator.
+- **Custom Track Override**: Only if explicitly requested by the user, pass
+  `--audio /path/to/track.mp3`.
+- **Procedural Royalty-Free Synth (Fallback Only)**: Pass
+  `--music synth --mood indie` or `--music synth --mood melancholic` only when
+  explicitly requested.
 - **Voiceover-Only / No-Voice Modes**: Pass `--music none` for voiceover-only
   (ready for native Instagram Reels / TikTok audio pairing), or `--no-voice`
   for music-only / silent exports.

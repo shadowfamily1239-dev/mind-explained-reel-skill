@@ -15,6 +15,7 @@ import base64
 import concurrent.futures
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,8 @@ from playwright.sync_api import sync_playwright
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_BGM_PATH = SCRIPT_DIR.parent / "assets" / "default_bgm.mp3"
+DEFAULT_BGM_DRIVE_ID = "1hDJCSxBoha6Hae1cOR54HPHd3A1IfWY-"
+DEFAULT_BGM_DRIVE_URL = f"https://drive.google.com/file/d/{DEFAULT_BGM_DRIVE_ID}/view?usp=drivesdk"
 sys.path.insert(0, str(SCRIPT_DIR))
 from synth_audio import (  # noqa: E402
     generate_lofi_indie_track,
@@ -55,6 +58,46 @@ def compute_total_duration(storyboard: dict) -> float:
     return sum(float(s.get("duration", 4.5)) for s in storyboard.get("scenes", []))
 
 
+def ensure_default_bgm() -> Path | None:
+    """Return local default_bgm.mp3, fetching the permanent Drive BGM if missing."""
+    if DEFAULT_BGM_PATH.exists() and DEFAULT_BGM_PATH.stat().st_size > 1024:
+        return DEFAULT_BGM_PATH
+
+    skill_bgm = Path.home() / ".gemini" / "skills" / "mind-explained-reel" / "assets" / "default_bgm.mp3"
+    if skill_bgm.exists() and skill_bgm.stat().st_size > 1024:
+        DEFAULT_BGM_PATH.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(skill_bgm, DEFAULT_BGM_PATH)
+        return DEFAULT_BGM_PATH
+
+    gdrive_bin = shutil.which("gdrive")
+    if not gdrive_bin:
+        candidate = Path("/opt/antigravity/bin/gdrive")
+        if candidate.exists():
+            gdrive_bin = str(candidate)
+
+    if gdrive_bin and DEFAULT_BGM_DRIVE_ID:
+        DEFAULT_BGM_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp_dl = DEFAULT_BGM_PATH.with_suffix(".mp3.tmp")
+        try:
+            print(
+                f"Downloading permanent default BGM from Google Drive ({DEFAULT_BGM_DRIVE_ID})...",
+                flush=True,
+            )
+            subprocess.run(
+                [gdrive_bin, "readonly", "download", DEFAULT_BGM_DRIVE_ID, "--out", str(tmp_dl)],
+                check=True,
+            )
+            if tmp_dl.exists() and tmp_dl.stat().st_size > 1024:
+                os.replace(tmp_dl, DEFAULT_BGM_PATH)
+                return DEFAULT_BGM_PATH
+        except Exception as exc:
+            print(f"Warning: could not download default BGM from Drive ({exc}); falling back to synth.", flush=True)
+            if tmp_dl.exists():
+                tmp_dl.unlink(missing_ok=True)
+
+    return None
+
+
 def prepare_music_wav(
     mode: str,
     custom_audio: str | None,
@@ -68,16 +111,17 @@ def prepare_music_wav(
     if mode in ("silent", "none") and not custom_audio:
         return None
 
-    # Resolve explicit --audio or bundled default_bgm.mp3 when mode == 'default'
+    # Resolve explicit --audio or permanent default_bgm.mp3 when mode == 'default'
     audio_src: Path | None = None
     if custom_audio:
         audio_src = Path(custom_audio).expanduser().resolve()
         if not audio_src.exists():
             raise FileNotFoundError(f"Custom audio file not found: {audio_src}")
-    elif mode == "default" and DEFAULT_BGM_PATH.exists():
-        audio_src = DEFAULT_BGM_PATH
+    elif mode == "default":
+        audio_src = ensure_default_bgm()
 
     if audio_src is not None:
+        print(f"Using background music track: {audio_src}", flush=True)
         wav_out = tmp_dir / "bgm_track.wav"
         fade_out_start = max(0.0, duration - 2.4)
         cmd = [
