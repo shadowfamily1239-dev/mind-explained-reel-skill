@@ -23,6 +23,7 @@
 </head>
 <body>
 <canvas id="stage" width="1080" height="1920"></canvas>
+<script src="motion.js"></script>
 <script>
 (() => {
   const canvas = document.getElementById('stage');
@@ -93,11 +94,16 @@
     canvas.height = HEIGHT;
   };
 
+  const motion = createMotionRenderer(ctx, drawNeuralHead);
   window.loadStoryboard = function(data) {
     STORYBOARD = data;
     // Compute start/end timestamps
     let cursor = 0;
     for (const sc of STORYBOARD.scenes) {
+      if (Object.hasOwn(motion.actions, sc.scene_type) &&
+          !motion.actions[sc.scene_type].includes(sc.props?.action)) {
+        throw new Error('Unknown ' + sc.scene_type + ' action: ' + sc.props?.action);
+      }
       sc._start = cursor;
       sc._end = cursor + (sc.duration || 4.5);
       cursor = sc._end;
@@ -695,6 +701,9 @@
   // --- Scene Renderers ---
 
   function renderSceneContent(scene, localT, stageRect) {
+    if (Object.hasOwn(motion.actions, scene.scene_type)) {
+      return motion.act(scene, localT);
+    }
     const { x, y, w, h } = stageRect;
     const cx = x + w * 0.5;
     const isLandscape = w > h;
@@ -1088,6 +1097,9 @@
   }
 
   function drawSceneTypography(scene, localT, stageRect) {
+    if (STORYBOARD.motion && scene.words && scene.scene_type !== 'outro_cta') {
+      return motion.typeScene(scene, localT);
+    }
     if (scene.scene_type === 'outro_cta') return;
     const { x, y, w, h } = stageRect;
     const cx = x + w * 0.5;
@@ -1219,7 +1231,8 @@
 
     const current = scenes[idx];
     const localT = clampedT - current._start;
-    const fadeDur = 0.42;
+    const fadeDur = STORYBOARD.motion ? 0.25 : 0.42;
+    const intro = STORYBOARD.motion ? 0.12 : 0.6;
 
     drawBackground(clampedT, stageRect, current.spotlight !== undefined ? current.spotlight : 1.0);
 
@@ -1244,8 +1257,8 @@
     } else {
       // Fade in first scene & fade out final scene cleanly
       let globalFade = 1.0;
-      if (idx === 0 && localT < 0.6) {
-        globalFade = easeOutCubic(localT / 0.6);
+      if (idx === 0 && localT < intro) {
+        globalFade = easeOutCubic(localT / intro);
       } else if (idx === scenes.length - 1 && (current._end - clampedT) < 0.8) {
         globalFade = easeOutCubic((current._end - clampedT) / 0.8);
       }

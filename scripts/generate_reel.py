@@ -29,6 +29,7 @@ DEFAULT_BGM_PATH = SCRIPT_DIR.parent / "assets" / "default_bgm.mp3"
 DEFAULT_BGM_DRIVE_ID = "1hDJCSxBoha6Hae1cOR54HPHd3A1IfWY-"
 DEFAULT_BGM_DRIVE_URL = f"https://drive.google.com/file/d/{DEFAULT_BGM_DRIVE_ID}/view?usp=drivesdk"
 sys.path.insert(0, str(SCRIPT_DIR))
+from motion_audio import mix_motion, prepare_narration  # noqa: E402
 from synth_audio import (  # noqa: E402
     generate_lofi_indie_track,
     generate_melancholic_ambient_track,
@@ -106,6 +107,7 @@ def prepare_music_wav(
     seed: int,
     tmp_dir: Path,
     mood: str = "indie",
+    offset: float = 0,
 ) -> Path | None:
     """Return path to a prepared music WAV file, or None when no music bed is requested."""
     if mode in ("silent", "none") and not custom_audio:
@@ -127,6 +129,7 @@ def prepare_music_wav(
         cmd = [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
             "-stream_loop", "-1", "-i", str(audio_src),
+            *(["-ss", str(offset)] if offset else []),
             "-t", f"{duration:.3f}",
             "-af", (
                 f"loudnorm=I=-16:TP=-1.5:LRA=11,"
@@ -216,6 +219,8 @@ def _render_segment_worker(job: dict) -> str:
     ffmpeg_cmd = [
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
         "-f", "image2pipe", "-vcodec", "mjpeg", "-r", str(fps), "-i", "-",
+        "-vf", "scale=in_range=full:out_range=limited:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p",
+        "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-c:v", "libx264", "-preset", "fast", "-crf", str(crf),
         "-pix_fmt", "yuv420p", "-profile:v", "high", "-level:v", "4.1",
         str(seg_path),
@@ -282,7 +287,7 @@ def render_video(
     voice_gender: str = "female",
     voice: str | None = None,
     no_voice: bool = False,
-    voice_rate: str = DEFAULT_RATE,
+    voice_rate: str | None = None,
     voice_pitch: str = DEFAULT_PITCH,
     music_gain_db: float = -11.0,
     preview_frames_dir: Path | None = None,
@@ -291,6 +296,7 @@ def render_video(
     workers: int = 0,
     remux_video: Path | None = None,
     renderer_name: str | None = None,
+    description_out: Path | None = None,
 ):
     storyboard = json.loads(storyboard_path.read_text(encoding="utf-8"))
     scenes = storyboard.get("scenes", [])
@@ -307,16 +313,20 @@ def render_video(
         explicit_voice=voice or (None if language else storyboard.get("voice")),
     )
 
-    duration = compute_total_duration(storyboard)
-    total_frames = int(round(duration * fps))
     width, height = ASPECT_DIMS[resolved_aspect]
     resolved_renderer = renderer_name or storyboard.get("renderer") or "renderer.html"
+    motion = storyboard.get("motion", False) or any(
+        scene.get("scene_type") in {"attention", "conversation", "memory"} for scene in scenes
+    )
+    if motion:
+        storyboard["motion"] = True
+        if resolved_aspect != "9:16" or resolved_renderer != "renderer.html":
+            raise ValueError("Motion scenes require the 9:16 canvas and renderer.html")
+    voice_rate = voice_rate or storyboard.get("voice_rate") or DEFAULT_RATE
     renderer_url = (SCRIPT_DIR / resolved_renderer).as_uri()
     resolved_mood = mood or storyboard.get("mood") or "indie"
     resolved_bpm = float(bpm if bpm is not None else storyboard.get("bpm", 96.0))
     num_workers = workers if workers > 0 else max(1, min(os.cpu_count() or 2, 4))
-    if total_frames < 120:
-        num_workers = 1
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     if preview_frames_dir:
@@ -324,22 +334,41 @@ def render_video(
 
     t0 = time.time()
 
-    with tempfile.TemporaryDirectory(prefix="mind_reel_") as td:
+    with tempfile.TemporaryDirectory(prefix="mind_reel_", dir=output_path.parent.resolve()) as td:
         tmp_dir = Path(td)
-        final_audio_wav = build_final_audio_wav(
-            storyboard=storyboard,
-            duration=duration,
-            music=music,
-            custom_audio=custom_audio,
-            bpm=resolved_bpm,
-            seed=seed,
-            voice=resolved_voice,
-            voice_rate=voice_rate,
-            voice_pitch=voice_pitch,
-            music_gain_db=music_gain_db,
-            tmp_dir=tmp_dir,
-            mood=resolved_mood,
-        )
+        if motion:
+            clips = prepare_narration(
+                scenes, tmp_dir, resolved_voice, voice_rate, voice_pitch, fps, remux_video
+            )
+        duration = compute_total_duration(storyboard)
+        total_frames = int(round(duration * fps))
+        if total_frames < 120:
+            num_workers = 1
+
+        if motion:
+            background = prepare_music_wav(
+                music, custom_audio, duration, resolved_bpm, seed, tmp_dir, resolved_mood,
+                offset=0 if custom_audio else float(storyboard.get("music_offset", 0)),
+            )
+            final_audio_wav = mix_motion(
+                scenes, clips, background, tmp_dir / "motion.wav", music_gain_db, seed,
+                muted=music in ("none", "silent") and not custom_audio,
+            )
+        else:
+            final_audio_wav = build_final_audio_wav(
+                storyboard=storyboard,
+                duration=duration,
+                music=music,
+                custom_audio=custom_audio,
+                bpm=resolved_bpm,
+                seed=seed,
+                voice=resolved_voice,
+                voice_rate=voice_rate,
+                voice_pitch=voice_pitch,
+                music_gain_db=music_gain_db,
+                tmp_dir=tmp_dir,
+                mood=resolved_mood,
+            )
 
         if remux_video:
             print(f"Fast-remuxing new audio onto existing video stream {remux_video}...", flush=True)
@@ -411,12 +440,14 @@ def render_video(
                 "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
             ]
 
+        # Motion audio is already cut to the storyboard. With stream copy,
+        # -shortest can discard the last reordered H.264 pictures at low FPS.
         mux_cmd += [
             "-map", "0:v:0", "-map", "1:a:0",
             "-c:v", "copy",
             "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
             "-movflags", "+faststart",
-            "-shortest",
+            *([] if motion and not remux_video else ["-shortest"]),
             str(tmp_out),
         ]
         subprocess.run(mux_cmd, check=True)
@@ -426,6 +457,11 @@ def render_video(
         caption_out.parent.mkdir(parents=True, exist_ok=True)
         caption_out.write_text(storyboard["caption_post"].strip() + "\n", encoding="utf-8")
         print(f"Saved companion caption -> {caption_out}", flush=True)
+
+    if description_out and storyboard.get("description"):
+        description_out.parent.mkdir(parents=True, exist_ok=True)
+        description_out.write_text(storyboard["description"].strip() + "\n", encoding="utf-8")
+        print(f"Saved description -> {description_out}", flush=True)
 
     elapsed_total = time.time() - t0
     size_mb = output_path.stat().st_size / (1024 * 1024)
@@ -468,13 +504,14 @@ def main():
     parser.add_argument("--audio", default=None, help="Optional path to custom local music track (.mp3/.wav)")
     parser.add_argument("--voice", default=None, help="Explicit Edge neural TTS voice override (overrides --language/--voice-gender)")
     parser.add_argument("--no-voice", action="store_true", help="Disable voiceover narration (music-only / silent)")
-    parser.add_argument("--voice-rate", default=DEFAULT_RATE, help="TTS speaking rate (default: +0%%)")
+    parser.add_argument("--voice-rate", default=None, help="TTS speaking rate (default: +0%%)")
     parser.add_argument("--voice-pitch", default=DEFAULT_PITCH, help="TTS pitch shift (default: +0Hz)")
     parser.add_argument("--music-gain", type=float, default=-11.0, help="Music bed level in dB under voiceover (default: -11.0)")
     parser.add_argument("--bpm", type=float, default=None, help="Tempo override for procedural synth")
     parser.add_argument("--seed", type=int, default=42, help="Random seed for procedural synth")
     parser.add_argument("--renderer", default=None, help="HTML renderer filename override")
     parser.add_argument("--preview-frames", default=None, help="Optional directory to save per-scene keyframe PNGs")
+    parser.add_argument("--description-out", help="Optional file for the storyboard description")
     parser.add_argument("--caption-out", default=None, help="Optional path to write ready-to-post Instagram caption")
     parser.add_argument("--crf", type=int, default=18, help="H.264 CRF quality (lower = higher quality, default 18)")
     parser.add_argument("--workers", type=int, default=0, help="Parallel render workers (0 = auto)")
@@ -516,6 +553,7 @@ def main():
         voice_pitch=args.voice_pitch,
         music_gain_db=args.music_gain,
         preview_frames_dir=Path(args.preview_frames) if args.preview_frames else None,
+        description_out=Path(args.description_out) if args.description_out else None,
         caption_out=Path(args.caption_out) if args.caption_out else None,
         crf=args.crf,
         workers=args.workers,

@@ -8,6 +8,31 @@ An installable [Antigravity](https://antigravity.google) skill and standalone CL
 
 ---
 
+## Animated vertical stories
+
+Use the existing generator for three new 1080 × 1920 storyboards. The characters
+walk, gesture, react and interact with props. Narration highlights each spoken word,
+and timed sound effects connect the action across scenes.
+
+| Editable storyboard | Story device |
+| --- | --- |
+| [The Sound You Missed](examples/the_sound_you_missed.json) | A timed search and an audible reveal |
+| [Coffee Next Week?](examples/coffee_next_week.json) | Two perspectives on the same conversation |
+| [Three Notes From Home](examples/three_notes_from_home.json) | A musical phrase linking a memory to the present |
+
+After installation, run this from the skill directory.
+
+```bash
+python3 scripts/generate_reel.py --storyboard examples/coffee_next_week.json \
+  --output output/coffee.mp4 --preview-frames output/frames \
+  --caption-out output/caption.txt --description-out output/description.txt
+```
+
+For an offline preview, add `--no-voice --music synth`. See the
+[motion scene catalog](references/style_guide.md#motion-storyboards) to author
+a new sequence or localize dialogue. Full narration requires Edge TTS and network access.
+Existing installations can refresh the Python dependencies with `python3 -m pip install -r requirements.txt`.
+
 ## Previews
 
 | Minimalist Crowd Spotlight (`9:16`) | Amber Feelings Gauge (`16:9-in-9:16`) | Cinema Story Finale (`16:9-in-9:16`) |
@@ -161,11 +186,16 @@ python3 scripts/generate_reel.py \
 │   └── style_guide.md                # Visual grammar, palette, safe zones, scene catalog
 ├── scripts/
 │   ├── renderer.html                 # Minimalist 9:16 & multi-aspect Canvas engine
+│   ├── motion.js                     # Animated 9:16 scenes and synchronized subtitles
+│   ├── motion_audio.py               # Speech timing, effects and music mixing
 │   ├── story_renderer.html           # 10-scene widescreen cinema story engine
 │   ├── voiceover.py                  # 20-language smooth neural TTS & sidechain ducking
 │   ├── synth_audio.py                # Royalty-free indie & melancholic lo-fi synth
 │   └── generate_reel.py              # Parallel multi-worker CLI video generator
 └── examples/
+    ├── the_sound_you_missed.json     # Attention challenge
+    ├── coffee_next_week.json         # Conversation and perspective
+    ├── three_notes_from_home.json    # Music and autobiographical memory
     ├── fidgeting_creativity.json     # 56s minimalist psychology explainer storyboard
     └── why_men_cry_less.json         # 60s widescreen cinema story storyboard
 ```

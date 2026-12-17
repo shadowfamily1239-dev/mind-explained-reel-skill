@@ -84,7 +84,7 @@ This guide codifies the visual language, color palette, safe zones, pacing, narr
 
 ## 7. Audio Strategy
 
-- **Zero spoken voiceover** by default — let the visual timing and music carry the mood.
+- Use narration by default. With `--no-voice`, let the visual timing and music carry the mood.
 - **Mode 1 (`--music synth`)**: Royalty-free procedural dreamy lo-fi bedroom-indie guitar/keys track (`96 BPM`, warm Dmaj7 → Bm7 → Gmaj7 → A6 loop) evoking the nostalgic feel of *Lucky Number 3 / Meant To Be*.
 - **Mode 2 (`--audio <file>`)**: Mixes any local licensed `.mp3`/`.wav` track with automatic trim/loop, fade-in/out, and loudness normalization.
 - **Mode 3 (`--music silent`)**: Exports silent audio track timed to `56s` so you can attach the official trending sound directly inside Instagram Reels / TikTok Audio Library.
@@ -105,3 +105,35 @@ Follow @[handle] for more insights into how people think.
 
 #[topic_tag1] #cognitivepsychology #[topic_tag2] #brainbehavior #psychologyfacts
 ```
+
+## Motion storyboards
+
+Use `"motion": true`, `"aspect": "9:16"` and `"renderer": "renderer.html"`.
+Each scene has a short `headline`, a spoken `narration`, a minimum `duration`
+in seconds and a `scene_type`. For the three families below, pick an action
+by name. You can rearrange the actions and mix them with the original
+vertical scenes. Match the visuals to the subject. Add a new drawing routine
+in `scripts/motion.js` when the action needs a different setting or prop.
+
+| Scene type | Available values for `props.action` |
+| --- | --- |
+| `attention` | `search`, `reveal`, `chime`, `call`, `answer`, `listening`, `compare`, `harder`, `magnify`, `wave`, `notice`, `replay` |
+| `conversation` | `doubt`, `delight`, `split`, `perspectives`, `interview`, `guess`, `reply`, `rewind`, `stumble`, `listen`, `draft`, `invite` |
+| `memory` | `sink`, `kitchen`, `dance`, `photo`, `recall`, `diary`, `ride`, `mixed`, `nostalgia`, `return`, `player`, `share` |
+
+```json
+{
+  "scene_type": "conversation",
+  "props": {"action": "doubt", "labels": {"DID I RAMBLE?": "WAS I TOO QUIET?"}},
+  "headline": "Walking home",
+  "narration": "On your way home, you wonder if you said enough.",
+  "duration": 4.5,
+  "effects": [{"name": "slide", "at": 0.13}]
+}
+```
+
+- Use `props.labels` to replace the exact English text in a drawing, including speech bubbles and phone messages. Translate these along with the headlines and narration. Set scene `accent` to true for an amber headline.
+- The generator reads Edge TTS word boundaries and extends short scenes to fit the recorded line. Set `tail` for extra time after speech (default 0.42 seconds including lead-in). With `--no-voice`, subtitle timing is estimated from the text and duration. The examples use storyboard `voice_rate` of `+6%`. The CLI's `--voice-rate` takes precedence.
+- Optional scene `effects` support `pencil`, `slide`, `pop`, `bell`, `tap`, `clink`, `send`, `tone`, `chime` and `melody`. Set `at` in seconds from the scene start, or use a negative value to count back from its end. Leave space for the sound to finish within the scene. Use the same `chime` for both plays of the listening challenge.
+- Set scene `music_level` to a multiplier such as 0.17 under a quiet sound. Storyboard `music_offset` selects the start in seconds of the default track. The voice ducks the background automatically. The `none` and `silent` music modes also mute the effects when no custom track is supplied.
+- Keep 9:16 action between the headline and subtitles. Animate on the 540 × 960 design grid at double resolution. Put the key gesture near the center and keep important text clear of platform controls. A change of pose or focus should carry the viewer into the next shot.

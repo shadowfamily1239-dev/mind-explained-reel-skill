@@ -26,7 +26,7 @@ Playwright Chromium, and fonts (`Bebas Neue`, `Roboto`, plus `Noto Sans` for
 non-Latin scripts):
 
 ```bash
-python3 -m pip install --quiet numpy edge-tts playwright
+python3 -m pip install --quiet -r requirements.txt
 python3 -m playwright install chromium
 sudo apt-get install -y -qq ffmpeg fonts-bebas-neue fonts-roboto fonts-noto-core
 ```
@@ -72,6 +72,27 @@ these two settings if the user has not already specified them:
 language, voice gender, and aspect ratio interactively before rendering.)*
 
 ### 2. Draft the Storyboard JSON
+
+For new 9:16 requests, use the **motion** format in `renderer.html` by default.
+Use the user's established preferences when available. The three examples below
+use a US English female voice, natural pauses, charcoal lighting, an amber focal
+point, word-synchronized subtitles and original animated scenes.
+
+- [The Sound You Missed](examples/the_sound_you_missed.json) invites viewers to find a number while a subtle chime plays. Repeat the sound with fewer distractions.
+- [Coffee Next Week?](examples/coffee_next_week.json) follows two people away from a café, contrasts their memories, then resolves their uncertainty with an invitation.
+- [Three Notes From Home](examples/three_notes_from_home.json) carries a three-note phrase from a kitchen into a childhood memory and back.
+
+For a fresh topic, choose an everyday moment, an emotion and a visible action.
+Build a new sequence using the [motion scene catalog](references/style_guide.md#motion-storyboards).
+Keep recurring characters and locations consistent. Change their pose, framing
+or goal as the story advances. Use expressions, reactions, gestures and moving
+objects to show the idea. Give each effect a purpose, such as a sound the
+viewer needs to notice or a musical cue that returns with a memory.
+Write a fresh ending that resolves the opening. Check the research, distinguish
+illustrations from study results and keep the exact study URL in `source`.
+Include a ready-to-post `caption_post` with hashtags and a separate plain-language
+`description`. Deliver both with the video.
+
 Create a `storyboard.json` with 10–14 scenes totaling **50–60 seconds** (4–6.5s
 per scene). Include `"language"`, `"aspect"`, `"renderer"` (`renderer.html`
 for vertical minimalist explainers or `story_renderer.html` for widescreen
@@ -119,18 +140,20 @@ Run [scripts/generate_reel.py](./scripts/generate_reel.py):
 
 ```bash
 python3 scripts/generate_reel.py \
-  --storyboard examples/why_men_cry_less.json \
+  --storyboard examples/coffee_next_week.json \
   --output output/reel.mp4 \
   --language en \
   --voice-gender female \
-  --aspect 16:9-in-9:16 \
+  --aspect 9:16 \
   --music default \
   --fps 30 \
   --preview-frames output/previews \
-  --caption-out output/caption.txt
+  --caption-out output/caption.txt \
+  --description-out output/description.txt
 ```
 
-To swap voiceover language or background music onto an already-rendered MP4 in
+For motion reels, render again when changing the voice, timing or language so the burned-in words follow the audio.
+For fixed-duration storyboards, to swap voiceover language or background music onto an already-rendered MP4 in
 ~15 seconds without re-rendering frames, pass `--remux-video output/reel.mp4`.
 
 ### 5. Verify Before Delivery
@@ -140,3 +163,4 @@ To swap voiceover language or background music onto an already-rendered MP4 in
    expected resolution & duration) and audio levels (`volumedetect`).
 3. Visually inspect at least 4 exported PNG keyframes from `--preview-frames`
    to confirm typography rendering, contrast, and safe-zone clearance.
+4. For motion reels, sample the beginning, middle and end of each scene. Check gestures, readable subtitles, the active word, effect timing and any intentional pause. Check that on-screen labels match the script and language.

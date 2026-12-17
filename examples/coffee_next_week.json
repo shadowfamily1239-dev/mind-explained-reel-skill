@@ -1,0 +1,197 @@
+{
+  "title": "Coffee Next Week?",
+  "motion": true,
+  "language": "en",
+  "aspect": "9:16",
+  "renderer": "renderer.html",
+  "voice_rate": "+6%",
+  "music_offset": 14,
+  "caption_post": "You walked home thinking, “I talked too much.” They walked home hoping you’d ask them out for coffee again. ☕\n\nWho would you like to see again?\n\n#TheLikingGap #Friendship #SocialPsychology",
+  "description": "Two people leave the same café remembering different moments. One replays a stumble. The other remembers being asked about their dad. The story illustrates the liking gap, a tendency to underestimate how much a new acquaintance enjoyed our company.",
+  "source": "https://doi.org/10.1177/0956797618783714",
+  "scenes": [
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "doubt"
+      },
+      "duration": 4.0,
+      "headline": "Did I talk too much?",
+      "narration": "You leave a coffee date thinking, I talked way too much.",
+      "effects": [
+        {
+          "name": "clink",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "delight"
+      },
+      "duration": 4.3,
+      "headline": "Meanwhile…",
+      "narration": "Across the street, they're thinking, I hope we do that again.",
+      "effects": [
+        {
+          "name": "slide",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "split"
+      },
+      "duration": 4.0,
+      "headline": "One conversation",
+      "narration": "How did the same ten minutes leave you with two different stories?",
+      "effects": [
+        {
+          "name": "tap",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "perspectives"
+      },
+      "duration": 4.4,
+      "headline": "The liking gap",
+      "narration": "Researchers have a name for one part of this. The liking gap.",
+      "accent": true,
+      "effects": [
+        {
+          "name": "slide",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "interview"
+      },
+      "duration": 4.0,
+      "headline": "After the conversation",
+      "narration": "They asked people who'd just met how much they liked each other.",
+      "effects": [
+        {
+          "name": "pencil",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "guess"
+      },
+      "duration": 4.0,
+      "headline": "Now take a guess",
+      "narration": "Then each person guessed how much the other person liked them.",
+      "effects": [
+        {
+          "name": "tap",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "reply"
+      },
+      "duration": 5.1,
+      "headline": "Better than you thought",
+      "narration": "On average, people underestimated how much their partner enjoyed their company.",
+      "accent": true,
+      "effects": [
+        {
+          "name": "pop",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "rewind"
+      },
+      "duration": 4.0,
+      "headline": "The replay",
+      "narration": "Think about the part of your coffee date you keep replaying.",
+      "effects": [
+        {
+          "name": "slide",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "stumble"
+      },
+      "duration": 4.33333,
+      "headline": "That one word",
+      "narration": "Maybe you stumbled over a word. You noticed every second of it.",
+      "effects": [
+        {
+          "name": "tap",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "listen"
+      },
+      "duration": 4.36667,
+      "headline": "What stayed with them?",
+      "narration": "Maybe they remember how you asked about their dad, and really listened.",
+      "effects": [
+        {
+          "name": "bell",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "draft"
+      },
+      "duration": 4.0,
+      "headline": "A small invitation",
+      "narration": "If you'd like to see them again, try sending one honest line.",
+      "effects": [
+        {
+          "name": "tap",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "conversation",
+      "props": {
+        "action": "invite"
+      },
+      "duration": 4.63333,
+      "headline": "Coffee next week?",
+      "narration": "I had a really good time. Want to get coffee again next week?",
+      "accent": true,
+      "effects": [
+        {
+          "name": "send",
+          "at": 0.13
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,209 @@
+{
+  "title": "The Sound You Missed",
+  "motion": true,
+  "language": "en",
+  "aspect": "9:16",
+  "renderer": "renderer.html",
+  "voice_rate": "+6%",
+  "music_offset": 2,
+  "caption_post": "Sound on. Find the 7 among the 2s. You have three seconds. 🔍\n\nWatch once before you read the explanation. What else did you notice?\n\n#Attention #InattentionalDeafness #Psychology",
+  "description": "A chime plays while you search for a number, then plays again on its own. In lab studies, people doing a demanding visual task were more likely to miss a sound. Researchers call this inattentional deafness. The search is a playful demonstration of that idea.",
+  "source": "https://doi.org/10.3758/s13414-011-0144-4",
+  "scenes": [
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "search"
+      },
+      "duration": 6.3,
+      "headline": "Find the seven",
+      "narration": "Find the seven hiding in these twos. You've got three seconds.",
+      "music_level": 0.17,
+      "tail": 2.4,
+      "effects": [
+        {
+          "name": "slide",
+          "at": 0.13
+        },
+        {
+          "name": "chime",
+          "at": -1.53
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "reveal"
+      },
+      "duration": 4.0,
+      "headline": "Did you hear it?",
+      "narration": "There was a little chime in there. Did you catch it?",
+      "music_level": 0.17,
+      "effects": [
+        {
+          "name": "pop",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "chime"
+      },
+      "duration": 4.5,
+      "headline": "One more time",
+      "narration": "Here it is again. Same sound. A lot less to look at.",
+      "music_level": 0.17,
+      "effects": [
+        {
+          "name": "chime",
+          "at": 1.26
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "call"
+      },
+      "duration": 4.0,
+      "headline": "From the kitchen",
+      "narration": "Now picture someone calling your name while you're searching for your keys.",
+      "accent": true,
+      "effects": [
+        {
+          "name": "clink",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "answer"
+      },
+      "duration": 4.53333,
+      "headline": "I called twice",
+      "narration": "They say, I called you twice. You honestly heard nothing.",
+      "effects": [
+        {
+          "name": "tap",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "listening"
+      },
+      "duration": 4.5,
+      "headline": "A sound can slip by",
+      "narration": "Psychologists call one version of this inattentional deafness.",
+      "effects": [
+        {
+          "name": "slide",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "compare"
+      },
+      "duration": 4.96667,
+      "headline": "In the lab",
+      "narration": "In one experiment, people compared two lines while a tone played.",
+      "accent": true,
+      "effects": [
+        {
+          "name": "tap",
+          "at": 0.13
+        },
+        {
+          "name": "tone",
+          "at": 2.1
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "harder"
+      },
+      "duration": 4.53333,
+      "headline": "Look closer",
+      "narration": "When the visual task got harder, more people missed the sound.",
+      "effects": [
+        {
+          "name": "pop",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "magnify"
+      },
+      "duration": 4.0,
+      "headline": "Two things at once",
+      "narration": "Looking closely can leave less attention for what you're hearing.",
+      "effects": [
+        {
+          "name": "slide",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "wave"
+      },
+      "duration": 4.16667,
+      "headline": "Try a different cue",
+      "narration": "So if someone's lost in a task, try catching their eye first.",
+      "effects": [
+        {
+          "name": "tap",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "notice"
+      },
+      "duration": 4.0,
+      "headline": "There you are",
+      "narration": "Sometimes a little wave is all it takes to bring someone back.",
+      "effects": [
+        {
+          "name": "bell",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "attention",
+      "props": {
+        "action": "replay"
+      },
+      "duration": 4.4,
+      "headline": "Your turn",
+      "narration": "Send this to a friend. See if they hear that first chime.",
+      "accent": true,
+      "effects": [
+        {
+          "name": "slide",
+          "at": 0.13
+        }
+      ]
+    }
+  ]
+}

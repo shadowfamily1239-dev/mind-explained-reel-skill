@@ -1,0 +1,213 @@
+{
+  "title": "Three Notes From Home",
+  "motion": true,
+  "language": "en",
+  "aspect": "9:16",
+  "renderer": "renderer.html",
+  "voice_rate": "+6%",
+  "music_offset": 27,
+  "caption_post": "Three notes and you’re eight again, watching Dad flip pancakes. 🥞\n\nWhat song takes you home? Send it to someone who was there.\n\n#MusicAndMemory #Nostalgia #Psychology",
+  "description": "A song on the radio turns a sink full of dishes into a Saturday morning from childhood. Music can bring back personal memories without any effort, sometimes with joy and longing at the same time. A weeklong diary study captured moments like these during everyday routines.",
+  "source": "https://doi.org/10.1177/0305735619888803",
+  "scenes": [
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "sink"
+      },
+      "duration": 4.46667,
+      "headline": "A song comes on",
+      "narration": "You're washing a plate. Three notes later, you're eight years old.",
+      "effects": [
+        {
+          "name": "clink",
+          "at": 0.13
+        },
+        {
+          "name": "melody",
+          "at": 1.4
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "kitchen"
+      },
+      "duration": 4.2,
+      "headline": "Saturday morning",
+      "narration": "You're back in the kitchen where your dad made pancakes on Saturdays.",
+      "effects": [
+        {
+          "name": "slide",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "dance"
+      },
+      "duration": 4.93333,
+      "headline": "The little things",
+      "narration": "You can almost smell the butter. You remember his ridiculous little dance.",
+      "effects": [
+        {
+          "name": "pop",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "photo"
+      },
+      "duration": 4.0,
+      "headline": "Where did that come from?",
+      "narration": "You haven't thought about that morning in years. So why now?",
+      "accent": true,
+      "effects": [
+        {
+          "name": "slide",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "recall"
+      },
+      "duration": 4.26667,
+      "headline": "A way back in",
+      "narration": "A familiar song can act as a cue for a personal memory.",
+      "effects": [
+        {
+          "name": "bell",
+          "at": 0.13
+        },
+        {
+          "name": "melody",
+          "at": 0.92
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "diary"
+      },
+      "duration": 4.6,
+      "headline": "A week of music",
+      "narration": "In one study, people kept a diary of these moments for a week.",
+      "effects": [
+        {
+          "name": "pencil",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "ride"
+      },
+      "duration": 5.93333,
+      "headline": "Out of nowhere",
+      "narration": "Memories often arrived uninvited, during ordinary things like traveling or doing chores.",
+      "accent": true,
+      "effects": [
+        {
+          "name": "slide",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "mixed"
+      },
+      "duration": 4.36667,
+      "headline": "More than one feeling",
+      "narration": "Some felt happy. Others carried a mix of feelings at once.",
+      "effects": [
+        {
+          "name": "pop",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "nostalgia"
+      },
+      "duration": 4.0,
+      "headline": "For a second",
+      "narration": "You smile at the dance, and suddenly you miss that kitchen.",
+      "effects": [
+        {
+          "name": "clink",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "return"
+      },
+      "duration": 4.0,
+      "headline": "Back at the sink",
+      "narration": "The plate's still in your hand. The song's still playing.",
+      "effects": [
+        {
+          "name": "clink",
+          "at": 0.13
+        },
+        {
+          "name": "melody",
+          "at": 0.92
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "player"
+      },
+      "duration": 4.0,
+      "headline": "One small question",
+      "narration": "Think of a song that takes you somewhere just as quickly.",
+      "effects": [
+        {
+          "name": "tap",
+          "at": 0.13
+        }
+      ]
+    },
+    {
+      "scene_type": "memory",
+      "props": {
+        "action": "share"
+      },
+      "duration": 5.26667,
+      "headline": "Send them the song",
+      "narration": "If someone else was there, send them the song. Ask what they remember.",
+      "accent": true,
+      "effects": [
+        {
+          "name": "send",
+          "at": 0.13
+        },
+        {
+          "name": "melody",
+          "at": 0.92
+        }
+      ]
+    }
+  ]
+}
